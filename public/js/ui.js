@@ -30,7 +30,11 @@ const UI = (() => {
     }
     hp.onclick = () => open("profile");
     hp.style.cursor = "pointer";
-    $("hud-level").innerHTML = `<img class="hud-ic" src="assets/icons/icon_level.png" alt=""> ${w.level || 1}`;
+    const hl = $("hud-level");
+    hl.innerHTML = `<img class="hud-ic" src="assets/icons/icon_level.png" alt=""> ${w.level || 1}`;
+    hl.style.cursor = "pointer";
+    hl.title = t("journey.tap_level");
+    hl.onclick = () => open("journey");
     const setChip = (id, val) => { const el = $(id); const s = el && el.querySelector("span"); if (s) s.textContent = val; };
     setChip("hud-coins", fmtCoins(w.coins));
     setChip("hud-gems", fmtCoins(w.gems));
@@ -411,6 +415,7 @@ const UI = (() => {
     if (name === "community" && arg) communityTab = arg;
     if (name === "quests" && arg) questsTab = arg === "missions" ? "daily" : arg;
     if (name === "shop" && arg) shopTab = arg;
+    if (name === "journey" && arg) journeyRealm = arg;
     if (name === "lab" && arg) labTab = arg;
     if (name === "profile") profileUserId = arg || null;
     $("screen-title").innerHTML = TITLES[name] || esc(name);
@@ -445,6 +450,7 @@ const UI = (() => {
     gemshop: ICON("diamond") + t("gemshop.title"),
     coinshop: ICON("gold") + t("coinshop.title"),
     foodshop: ICON("food") + t("foodshop.title"),
+    journey: "🐚 " + t("journey.title"),
   };
 
   /* ---------- helpers ---------- */
@@ -525,8 +531,11 @@ const UI = (() => {
         <button class="pill-btn${shopTab === "fish" ? " active" : ""}" data-stab="fish"><img src="assets/icons/icon_fish.png" alt=""><span>${t("shop.fish")}</span></button>
         <button class="pill-btn${shopTab === "decor" ? " active" : ""}" data-stab="decor"><img src="assets/icons/icon_decor.png" alt=""><span>${t("deco.title")}</span></button>
         <button class="pill-btn${shopTab === "bgfx" ? " active" : ""}" data-stab="bgfx"><span>✨</span><span>${t("bgfx.title")}</span></button>
-      </div><div id="shop-body"></div>`;
+      </div>
+      <button class="pill-btn blue" id="btn-journey" style="width:100%;padding:11px;margin-bottom:10px">🐚 ${t("journey.title")} · Lv ${(state.wallets && state.wallets.level) || 1}</button>
+      <div id="shop-body"></div>`;
     body.querySelectorAll("[data-stab]").forEach((b) => b.onclick = () => { shopTab = b.dataset.stab; renderShopScreen(); });
+    $("btn-journey").onclick = () => open("journey");
     const sub = $("shop-body");
     if (shopTab === "decor") renderDecorShop(sub);
     else if (shopTab === "bgfx") renderBgfxShop(sub);
@@ -596,15 +605,21 @@ const UI = (() => {
     }));
     const tf = tankFish();
     const active = state.tanks.active;
+    const ownedSpecies = new Set([...(state.fish || []).map((f) => f.species_id),
+      ...(state.collection || []).filter((c) => c.count > 0).map((c) => c.species_id)]);
+    items.sort((a, b) => (a.unlock_level || 999) - (b.unlock_level || 999));
     let html = `<h3>${t("shop.fish")} <span class="tag">${t("shop.in_tank", { n: tf.length, cap: DATA.TANKS[active].capacity, tank: tankName(active) })}</span></h3>
       <div class="grid2">`;
     for (const it of items) {
-      html += `<div class="card">${fishImg(it.species_id)}
+      const locked = journeyLocked(it.unlock_level, ownedSpecies.has(it.species_id));
+      html += `<div class="card${locked ? " locked-card" : ""}">${fishImg(it.species_id)}
         <div class="nm">${esc(it.name)}</div>
         <div class="sub">${esc(it.group)}${it.species_id === "female_betta" ? " · " + t("shop.always_female") : ""} · ${t("shop.grows_at", { lvl: it.grow_level || 10 })}</div>
-        ${it.desc ? `<div class="sub" style="color:#2a7a3a;font-weight:600">${esc(it.desc)}</div>` : ""}
+        ${locked ? `<div class="sub journey-lock">${t("journey.unlocks_at", { lvl: it.unlock_level, realm: esc(it.unlock_realm || "") })}</div>`
+          : (it.desc ? `<div class="sub" style="color:#2a7a3a;font-weight:600">${esc(it.desc)}</div>` : "")}
         <div class="price">${priceLabel(it)}</div>
-        <button class="pill-btn pink" data-buyfish="${esc(it.species_id)}">${t("shop.buy")}</button>
+        ${locked ? `<button class="pill-btn" disabled>${t("journey.locked_btn", { lvl: it.unlock_level })}</button>`
+          : `<button class="pill-btn pink" data-buyfish="${esc(it.species_id)}">${t("shop.buy")}</button>`}
       </div>`;
     }
     html += `</div><div class="empty">${t("shop.sell_hint")}</div>`;
@@ -803,7 +818,8 @@ const UI = (() => {
     const ownedMap = {};
     for (const o of (state.decor_owned || [])) ownedMap[o.deco_id] = o.qty;
     const q = (filter || "").toLowerCase();
-    const list = items.filter((it) => it.shop !== false && it.event !== "grab" && (!q || it.name.toLowerCase().includes(q)));
+    const list = items.filter((it) => it.shop !== false && it.event !== "grab" && (!q || it.name.toLowerCase().includes(q)))
+      .sort((a, b) => (a.unlock_level || 999) - (b.unlock_level || 999));
 
     const activeTank = state.tanks.active;
     const baseSlots = DATA.TANKS[activeTank].decorSlots;
@@ -819,11 +835,14 @@ const UI = (() => {
       <div class="deco-grid">`;
     for (const it of list) {
       const qty = ownedMap[it.id] || 0;
-      html += `<div class="deco-card">
+      const locked = journeyLocked(it.unlock_level, qty > 0);
+      html += `<div class="deco-card${locked ? " locked-card" : ""}">
         <img src="${esc(it.file)}" alt="" loading="lazy">
         <div class="nm">${esc(it.name)}</div>
+        ${locked ? `<div class="sub journey-lock">${t("journey.unlocks_at", { lvl: it.unlock_level, realm: esc(it.unlock_realm || "") })}</div>` : ""}
         <div class="price">${CUR_GOLD} ${fmtCoins(it.price)}</div>
-        <button class="pill-btn pink" data-buydeco="${esc(it.id)}">${t("shop.buy")}</button>
+        ${locked ? `<button class="pill-btn" disabled>${t("journey.locked_btn", { lvl: it.unlock_level })}</button>`
+          : `<button class="pill-btn pink" data-buydeco="${esc(it.id)}">${t("shop.buy")}</button>`}
         ${qty ? `<button class="pill-btn blue" data-placedeco="${esc(it.id)}">${t("deco.place", { qty })}</button>` : ""}
       </div>`;
     }
@@ -855,6 +874,79 @@ const UI = (() => {
         toast(r.error === "not enough diamonds" ? t("toast.no_diamonds") : (r.error || t("toast.couldnt_buy_slot")));
       }
       await App.refresh(); renderDecorShop(body, $("decor-search") ? $("decor-search").value : "");
+    });
+  }
+
+  /* ================= OCEAN JOURNEY (level unlocks) ================= */
+  let journeyRealm = null;
+  let journeyData = null;
+  const POND_BADGES = [[14.5, 40], [32, 40], [50, 40], [68, 40], [86, 39],
+                       [86, 65], [68, 65], [50, 65], [32, 65], [14, 65]];
+  function journeyLocked(unlockLevel, owned) {
+    return !!(unlockLevel && unlockLevel > 1 && ((state.wallets && state.wallets.level) || 1) < unlockLevel && !owned);
+  }
+  async function renderJourney() {
+    const body = $("screen-body");
+    body.innerHTML = `<div class="empty">${t("common.loading")}</div>`;
+    const r = await Api.journey();
+    if (!r.ok) { body.innerHTML = `<div class="empty">${esc(r.error || "")}</div>`; return; }
+    journeyData = r;
+    const level = r.level || 1;
+    const realms = r.realms || [];
+    let realm = realms.find((x) => x.id === journeyRealm)
+      || realms.find((x) => level >= x.from && level <= x.to)
+      || realms[realms.length - 1];
+    journeyRealm = realm.id;
+    const allUnlocks = realms.flatMap((x) => x.unlocks.map((u) => ({ ...u, realm: x.name })));
+    const next = allUnlocks.find((u) => u.level > level);
+    const pct = r.need ? Math.round(100 * (r.into || 0) / r.need) : 0;
+    let html = `<div class="journey-map"><img src="assets/journey/world-map.jpg" alt="Ocean Journey"></div>
+      <div class="journey-progress"><b>${t("journey.progress", { lvl: level, into: r.into || 0, need: r.need || 0, next: level + 1 })}</b>
+      <div class="journey-bar"><div style="width:${pct}%"></div></div>
+      ${next ? `<div class="sub">${t("journey.next_unlock", { lvl: next.level, name: esc(next.name) })} · ${esc(next.realm)}</div>` : ""}
+      </div>
+      <div class="journey-realms">${realms.map((x) =>
+        `<button class="pill-btn${x.id === realm.id ? " active" : ""}" data-realm="${esc(x.id)}">${level > x.to ? "✓ " : ""}${esc(x.name)}<br><span>Lv ${x.from}–${x.to}</span></button>`).join("")}
+      </div>`;
+    if (realm.id === "pond_meadow") {
+      html += `<div class="journey-map pond"><img src="assets/journey/pond-meadow.jpg" alt="Pond Meadow">` +
+        realm.unlocks.map((u, i) => {
+          const cls = u.level <= level ? "done" : (u.level === level + 1 ? "now" : "lock");
+          const label = u.level <= level ? "✓" : (u.level === level + 1 ? u.level : "🔒");
+          return `<div class="journey-badge ${cls}" style="left:${POND_BADGES[i][0]}%;top:${POND_BADGES[i][1]}%">${label}</div>`;
+        }).join("") + `</div>`;
+    }
+    html += `<h3>🐚 ${esc(realm.name)} <span class="tag">Lv ${realm.from}–${realm.to}</span></h3>`;
+    for (const u of realm.unlocks) {
+      const unlocked = u.level <= level;
+      const icon = u.kind === "fish"
+        ? `<img class="journey-ic" src="${esc(spriteURL(u.id, 1))}" alt="" loading="lazy">`
+        : `<img class="journey-ic" src="${esc(u.file || "")}" alt="" loading="lazy">`;
+      html += `<div class="row-card journey-row${unlocked ? "" : " locked"}" ${unlocked ? `data-goshop="${u.kind}"` : ""}>
+        <div class="journey-lv ${unlocked ? "done" : ""}">${unlocked ? "✓" : u.level}</div>
+        ${icon}
+        <div class="grow"><b>${esc(u.name)}</b>
+        <div class="sub">${u.kind === "fish" ? "🐟" : "🪸"} ${unlocked ? "Lv " + u.level : t("journey.unlocks_at", { lvl: u.level, realm: esc(realm.name) })}</div></div>
+        ${unlocked ? `<span class="tag">Lv ${u.level}</span>` : `<span class="tag">🔒</span>`}
+      </div>`;
+    }
+    const canClaim = level >= realm.to && !realm.chest_claimed;
+    html += `<div class="row-card journey-chest"><span style="font-size:34px;margin-right:10px">🎁</span>
+      <div class="grow"><b>${t("journey.chest")} — ${esc(realm.name)}</b>
+      <div class="sub">${CUR_GOLD} ${fmtCoins(realm.chest.coins)} · ${CUR_GEM} ${realm.chest.gems}</div></div>
+      ${realm.chest_claimed ? `<span class="tag">${t("journey.claimed")}</span>`
+        : `<button class="pill-btn gold" data-chest="${esc(realm.id)}" ${canClaim ? "" : "disabled"}>${canClaim ? t("journey.claim") : "🔒 Lv " + realm.to}</button>`}
+      </div>
+      <div class="empty">${t("journey.saltwater_soon")}</div>`;
+    body.innerHTML = html;
+    body.querySelectorAll("[data-realm]").forEach((b) => b.onclick = () => { journeyRealm = b.dataset.realm; renderJourney(); });
+    body.querySelectorAll("[data-goshop]").forEach((el) => el.onclick = () => open("shop", el.dataset.goshop === "fish" ? "fish" : "decor"));
+    body.querySelectorAll("[data-chest]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      const r2 = await Api.claimChest(b.dataset.chest);
+      if (r2.ok) { AudioFX.coin(); toast(t("journey.chest_got", { coins: fmtCoins(r2.chest.coins), gems: r2.chest.gems })); }
+      else { AudioFX.error(); toast(r2.error || t("toast.couldnt_buy")); }
+      await App.refresh(); renderJourney();
     });
   }
 
@@ -2032,6 +2124,7 @@ const UI = (() => {
     foodshop: renderFoodShop,
     profile: renderProfile,
     visit: renderVisit,
+    journey: renderJourney,
   };
 
   function guestLeaveDialog() {

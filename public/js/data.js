@@ -72,6 +72,10 @@ const DATA = {
     danio_tetra:            { group:"danio", name:"Danio Tetra", size:143, desc:"Danio x Tetra hybrid. Breed-only." },
     tetra_neon:              { group:"tetra", name:"Neon Tetra", price:1200, size:143 },
     gourami_pearl:            { group:"gourami", name:"Pearl Gourami", price:2000, size:224 },
+    opal_guppy:               { group:"danio", name:"Opal Guppy", price:1200, size:143 },
+    crystal_tetra:            { group:"tetra", name:"Crystal Tetra", price:1500, size:143 },
+    spring_rasbora:           { group:"danio", name:"Spring Rasbora", price:1500, size:143 },
+    prism_rainbowfish:        { group:"gourami", name:"Prism Rainbowfish", price:2500, size:224 },
     swordtail_blue:           { group:"goldfish", name:"Blue Swordtail", folder:"sword_blue", price:1500, size:260 },
     swordtail_gold:           { group:"goldfish", name:"Gold Swordtail", folder:"sword_gold", price:1500, size:260 },
     swordtail_red:            { group:"goldfish", name:"Red Swordtail",  folder:"sword_red",  price:1500, size:260 },
@@ -110,7 +114,7 @@ const DATA = {
 
 /** Frame roles: 0 idle, 1-4 swim, 5 eat (only while eating), 6 sleep, 7 rear/turn */
 // Bump SPRITE_V whenever shipped art changes so phones don't keep stale cached PNGs.
-const SPRITE_V = 81;
+const SPRITE_V = 87;
 // Species with a custom hybrid egg icon (assets/eggs/<species_id>.png).
 const EGG_V = 12;
 const EGG_ART = {

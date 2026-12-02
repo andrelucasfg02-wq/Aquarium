@@ -82,7 +82,8 @@ function helpers(db) {
   const addXp = async (uid, n) => {
     const w = await getWallet(uid);
     const xp = w.xp + n;
-    const level = Math.floor(xp / 100) + 1;
+    // Journey curve (catalog xpNeed); never demote below the stored level
+    const level = Math.max(w.level || 1, C.levelFromXp(xp));
     await db.run('UPDATE wallets SET xp=?, level=? WHERE user_id=?', xp, level, uid);
   };
 
@@ -378,7 +379,7 @@ module.exports = function gameRoutes(db) {
       if (kind === 'special') await txDb.run('UPDATE wallets SET food_special=food_special-? WHERE user_id=?', targets.length, uid);
       else await txDb.run('UPDATE wallets SET food=food-? WHERE user_id=?', targets.length, uid);
       await Ht.questProgressAdd(uid, 'feed_3', 1, t);
-      await Ht.addXp(uid, 2);
+      await Ht.addXp(uid, 10);
     });
     return { pellets: targets.length, kind };
   };
@@ -434,6 +435,7 @@ module.exports = function gameRoutes(db) {
       await txDb.run('UPDATE fish SET coin_pending=0, gem_pending=0, coin_at=? WHERE id=?', t, fish_id);
       if (gems > 0) await txDb.run('UPDATE fish SET gem_at=? WHERE id=?', t, fish_id);
       await txDb.run('UPDATE wallets SET coins=coins+?, gems=gems+? WHERE user_id=?', coins, gems, uid);
+      await helpers(txDb).addXp(uid, 2);
     });
     const w = await H.getWallet(uid);
     return { collected: coins, collected_gems: gems, coins: w.coins, gems: w.gems };
@@ -486,7 +488,7 @@ module.exports = function gameRoutes(db) {
         uid, male.grp, male.species_id, female.species_id, hybrid ? 1 : 0,
         generation, t + hatchHours * 3600, t, null, species);
       await Ht.questProgressAdd(uid, 'breed_1', 1, t);
-      await Ht.addXp(uid, 5);
+      await Ht.addXp(uid, 25);
       return info.lastInsertRowid;
     });
     const egg = await db.get('SELECT * FROM eggs WHERE id=?', eggId);
@@ -574,7 +576,11 @@ module.exports = function gameRoutes(db) {
       state: {
         user,
         show_welcome100: !(user && user.welcome100_seen),
-        wallets: { coins: user.coins, gems: user.gems, food: user.food, xp: user.xp, level: user.level, medicine: user.medicine || 0, food_special: user.food_special || 0 },
+        wallets: { coins: user.coins, gems: user.gems, food: user.food, xp: user.xp, level: C.effectiveLevel(user), medicine: user.medicine || 0, food_special: user.food_special || 0 },
+        journey: {
+          ...C.xpProgress(user),
+          chests_claimed: (await db.all('SELECT realm_id FROM journey_chests WHERE user_id=?', uid)).map((r) => r.realm_id),
+        },
         bgfx,
         tanks: {
           owned: ['small', 'medium', 'large', 'xl', 'nursery'].filter((k) => tanks[k]),
@@ -669,6 +675,17 @@ module.exports = function gameRoutes(db) {
     if (!item) return res.status(400).json({ ok: false, error: 'unknown species' });
     if (item.price_coins == null && item.price_gems == null)
       return res.status(400).json({ ok: false, error: 'not for sale — event exclusive' });
+    // Journey lock: species unlocks at its level (already-owned species stay buyable)
+    const unlockLv = C.fishUnlockLevel(species_id);
+    if (unlockLv && unlockLv > 1) {
+      const w0 = await H.getWallet(uid);
+      if (C.effectiveLevel(w0) < unlockLv) {
+        const owned = await db.get(
+          'SELECT 1 AS x FROM fish WHERE user_id=? AND species_id=? UNION SELECT 1 FROM collection WHERE user_id=? AND species_id=? AND count>0 LIMIT 1',
+          uid, species_id, uid, species_id);
+        if (!owned) return res.status(400).json({ ok: false, error: `🔒 Unlocks at Lv ${unlockLv} · ${C.unlockRealm('fish', species_id) || 'Ocean Journey'}` });
+      }
+    }
 
     const tank = await H.activeTank(uid);
     if (await H.tankFishCount(uid, tank) >= C.TANK_CAPACITY[tank]) {
@@ -685,7 +702,9 @@ module.exports = function gameRoutes(db) {
         } else {
           throw Object.assign(new Error('not enough funds'), { status: 400 });
         }
-        return Ht.addFish(uid, species_id, { tank, location: 'tank' }, t);
+        const fish = await Ht.addFish(uid, species_id, { tank, location: 'tank' }, t);
+        await Ht.addXp(uid, 10);
+        return fish;
       });
       res.json({ ok: true, fish: H.fishJson(row, t) });
     } catch (e) {
@@ -1099,6 +1118,15 @@ module.exports = function gameRoutes(db) {
     if (!item) return res.status(400).json({ ok: false, error: 'unknown decoration' });
     if (!item.shop) return res.status(400).json({ ok: false, error: 'no longer sold' });
     if (item.event === 'grab') return res.status(400).json({ ok: false, error: 'grab exclusive' });
+    // Journey lock: furniture unlocks at its level (already-owned stays buyable)
+    const unlockLv = C.decorUnlockLevel(deco_id);
+    if (unlockLv && unlockLv > 1) {
+      const w0 = await H.getWallet(uid);
+      if (C.effectiveLevel(w0) < unlockLv) {
+        const owned = await db.get('SELECT qty FROM decor_owned WHERE user_id=? AND deco_id=? AND qty>0', uid, deco_id);
+        if (!owned) return res.status(400).json({ ok: false, error: `🔒 Unlocks at Lv ${unlockLv} · ${C.unlockRealm('decor', deco_id) || 'Ocean Journey'}` });
+      }
+    }
     const w = await H.getWallet(uid);
     if (w.coins < item.price) return res.status(400).json({ ok: false, error: 'not enough coins' });
     const qty = await db.tx(async (txDb) => {
@@ -1107,6 +1135,7 @@ module.exports = function gameRoutes(db) {
       await txDb.run(`INSERT INTO decor_owned (user_id,deco_id,qty) VALUES (?,?,1)
                   ON CONFLICT(user_id,deco_id) DO UPDATE SET qty=qty+1`, uid, deco_id);
       await Ht.questProgressAdd(uid, 'buy_decor_1', 1, t);
+      await Ht.addXp(uid, 10);
       return (await txDb.get('SELECT qty FROM decor_owned WHERE user_id=? AND deco_id=?', uid, deco_id)).qty;
     });
     res.json({ ok: true, qty });
@@ -1180,6 +1209,41 @@ module.exports = function gameRoutes(db) {
     res.json({ ok: true, collected: placed.length });
   }));
 
+  // ---------- Ocean Journey (level unlocks) ----------
+  r.get('/journey', ah(async (req, res) => {
+    const uid = req.user.id;
+    const w = await H.getWallet(uid);
+    const claimed = (await db.all('SELECT realm_id FROM journey_chests WHERE user_id=?', uid)).map((x) => x.realm_id);
+    const realms = C.JOURNEY_REALMS.map((realm) => ({
+      id: realm.id, name: realm.name, zone: realm.zone, from: realm.from, to: realm.to,
+      chest: realm.chest, chest_claimed: claimed.includes(realm.id),
+      unlocks: realm.unlocks.map(([level, kind, id]) => {
+        if (kind === 'fish') return { level, kind, id, name: C.SPECIES_NAMES[id] || id };
+        const d = C.decorItem(id);
+        return { level, kind, id, name: d ? d.name : id, file: d ? d.file : null };
+      }),
+    }));
+    res.json({ ok: true, ...C.xpProgress(w), realms, saltwater: C.JOURNEY_SALTWATER });
+  }));
+
+  r.post('/journey/chest', ah(async (req, res) => {
+    const uid = req.user.id; const t = now();
+    const realm = C.JOURNEY_REALMS.find((x) => x.id === (req.body || {}).realm_id);
+    if (!realm) return res.status(400).json({ ok: false, error: 'unknown realm' });
+    const w = await H.getWallet(uid);
+    if (C.effectiveLevel(w) < realm.to)
+      return res.status(400).json({ ok: false, error: `🔒 Reach Lv ${realm.to} first` });
+    const already = await db.get('SELECT realm_id FROM journey_chests WHERE user_id=? AND realm_id=?', uid, realm.id);
+    if (already) return res.status(400).json({ ok: false, error: 'chest already claimed' });
+    await db.tx(async (txDb) => {
+      const Ht = helpers(txDb);
+      await txDb.run('INSERT INTO journey_chests (user_id, realm_id, claimed_at) VALUES (?,?,?)', uid, realm.id, t);
+      await Ht.addCoins(uid, realm.chest.coins);
+      await Ht.addGems(uid, realm.chest.gems);
+    });
+    res.json({ ok: true, realm_id: realm.id, chest: realm.chest });
+  }));
+
   // ---------- quests ----------
   r.post('/quests/claim', ah(async (req, res) => {
     const uid = req.user.id; const t = now();
@@ -1196,6 +1260,7 @@ module.exports = function gameRoutes(db) {
         uid, quest_id, C.periodKey(def.period, t));
       if (def.reward_coins) await Ht.addCoins(uid, def.reward_coins);
       if (def.reward_gems) await Ht.addGems(uid, def.reward_gems);
+      await Ht.addXp(uid, def.period === 'weekly' ? 50 : 25);
     });
     res.json({ ok: true, coins: def.reward_coins, gems: def.reward_gems });
   }));
@@ -1213,6 +1278,7 @@ module.exports = function gameRoutes(db) {
         ON CONFLICT(user_id,deco_id) DO UPDATE SET qty=qty+1`, uid, reward.deco);
       let fish = null;
       if (reward.fish) fish = await Ht.addFish(uid, reward.fish, { location: 'inventory', origin: 'login' }, t);
+      await Ht.addXp(uid, 20);
       const next = st.day >= 7 ? 1 : st.day + 1;
       await txDb.run(`INSERT INTO login_streak (user_id, streak_day, last_claim_date) VALUES (?,?,?)
         ON CONFLICT(user_id) DO UPDATE SET streak_day=excluded.streak_day, last_claim_date=excluded.last_claim_date`,
@@ -1279,7 +1345,7 @@ module.exports = function gameRoutes(db) {
       const Ht = helpers(txDb);
       await Ht.addCoins(uid, coins);
       await Ht.questProgressAdd(uid, 'minigame_1', 1, t);
-      await Ht.addXp(uid, 3);
+      await Ht.addXp(uid, 15);
     });
     res.json({ ok: true, coins });
   }));
@@ -1840,7 +1906,7 @@ module.exports = function gameRoutes(db) {
       await txDb.run("UPDATE fish SET user_id=?, location='inventory' WHERE id=?", uid, fish.id);
       await txDb.run('DELETE FROM market_listings WHERE id=?', listingId);
       const Ht = helpers(txDb);
-      await Ht.addXp(uid, 5);
+      await Ht.addXp(uid, 25);
       return { ok: true, fish_id: fish.id, fee_diamonds: fee };
     });
     if (!out.ok) return res.status(400).json(out);

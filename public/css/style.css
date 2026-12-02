@@ -793,3 +793,28 @@ svg.prof-avatar, svg.gb-avatar { object-fit: initial; padding: 0; }
 }
 .av-opt[aria-pressed="true"] { background: var(--green-d); border-color: var(--green-d); color: #fff; }
 .avatar-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+/* ---------- Ocean Journey ---------- */
+.locked-card img{filter:grayscale(.85);opacity:.55}
+.journey-lock{color:#8a5a00!important;font-weight:700}
+.journey-map{position:relative;border-radius:16px;overflow:hidden;margin-bottom:10px;box-shadow:0 4px 14px rgba(46,120,70,.18)}
+.journey-map img{display:block;width:100%}
+.journey-badge{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;
+  background:rgba(4,24,46,.82);border:2px solid #ffe9a8;color:#fff}
+.journey-badge.done{background:#1d9e75;border-color:#b8ffe2}
+.journey-badge.now{background:#ffcf4d;color:#4a2d00;border-color:#fff;box-shadow:0 0 0 5px rgba(255,207,77,.35),0 0 18px #ffcf4d}
+.journey-badge.lock{opacity:.8;font-size:12px}
+.journey-progress{background:#f2fdf5;border:2px solid var(--green-border);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.journey-bar{height:10px;background:#d3edd9;border-radius:999px;overflow:hidden;margin:7px 0}
+.journey-bar>div{height:100%;background:linear-gradient(90deg,#5ccb52,#2f9e44);border-radius:999px}
+.journey-realms{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px}
+.journey-realms .pill-btn{flex:0 0 auto;background:#f2fdf5;color:#3d6b4d;border:2px solid var(--green-border);line-height:1.25}
+.journey-realms .pill-btn span{font-size:11px;opacity:.8}
+.journey-realms .pill-btn.active{background:linear-gradient(135deg,#5ccb52,#2f9e44);color:#fff;border-color:transparent}
+.journey-row.locked{opacity:.75}
+.journey-row.locked .journey-ic{filter:grayscale(.85);opacity:.6}
+.journey-ic{width:56px;height:44px;object-fit:contain;flex:none}
+.journey-lv{flex:none;width:34px;height:34px;border-radius:50%;background:#d9f0de;color:#2f6b42;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.journey-lv.done{background:#1d9e75;color:#fff}

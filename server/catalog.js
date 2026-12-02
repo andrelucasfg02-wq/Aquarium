@@ -17,9 +17,9 @@ const GROUPS = {
   shrimp: ['red_shrimp', 'blue_shrimp', 'yellow_shrimp', 'royal_shrimp'],
   snail: ['snail'],
   bottom_fish: ['bottom_fish', 'pleco', 'blackleaf', 'pleco_cory'],
-  danio: ['danio_zebra', 'danio_tetra'],
-  tetra: ['tetra_neon'],
-  gourami: ['gourami_pearl'],
+  danio: ['danio_zebra', 'danio_tetra', 'opal_guppy', 'spring_rasbora'],
+  tetra: ['tetra_neon', 'crystal_tetra'],
+  gourami: ['gourami_pearl', 'prism_rainbowfish'],
 };
 
 // Goldfish hybrid mixes: sorted "speciesA+speciesB" -> blended offspring species.
@@ -87,6 +87,8 @@ const SPECIES_NAMES = {
   danio_tetra: 'Danio Tetra',
   tetra_neon: 'Neon Tetra',
   gourami_pearl: 'Pearl Gourami',
+  opal_guppy: 'Opal Guppy', crystal_tetra: 'Crystal Tetra',
+  spring_rasbora: 'Spring Rasbora', prism_rainbowfish: 'Prism Rainbowfish',
 };
 
 // price_coins / price_gems(null if not purchasable with gems)
@@ -107,6 +109,8 @@ const SPECIES_PRICES = {
   danio_tetra: { coins: null, gems: null },
   tetra_neon: { coins: 1200, gems: null },
   gourami_pearl: { coins: 2000, gems: null },
+  opal_guppy: { coins: 1200, gems: null }, crystal_tetra: { coins: 1500, gems: null },
+  spring_rasbora: { coins: 1500, gems: null }, prism_rainbowfish: { coins: 2500, gems: null },
   fullmoon_betta: { coins: 1000, gems: null }, crowntail_betta: { coins: 1000, gems: null },
   female_betta: { coins: 1000, gems: null },
   veiltail_betta: { coins: 1400, gems: 8 }, plakat_betta: { coins: 1400, gems: 8 },
@@ -157,6 +161,7 @@ const SPECIES_RARITY = {
   danio_tetra: 'epic',
   tetra_neon: 'epic',
   gourami_pearl: 'epic',
+  opal_guppy: 'rare', crystal_tetra: 'epic', spring_rasbora: 'rare', prism_rainbowfish: 'epic',
 };
 
 function speciesGroup(speciesId) {
@@ -188,6 +193,8 @@ function fishCatalog() {
         grow_level: growLevel(species_id),
         price_coins: p.coins,
         price_gems: p.gems,
+        unlock_level: fishUnlockLevel(species_id),
+        unlock_realm: unlockRealm('fish', species_id),
         desc: species_id === 'pleco'
           ? 'Cleans 4 dirt per hour. The tank he\'s in stays clean!'
           : species_id === 'royal_shrimp'
@@ -224,6 +231,7 @@ const GROW_LEVEL = {
   maple_veil_betta: 8,
   golden_veil_betta: 8, rose_halfmoon_betta: 8, ember_crown_betta: 8,
   bloom_maple_betta: 8, azure_plakat_betta: 8,
+  opal_guppy: 6, crystal_tetra: 7, spring_rasbora: 6, prism_rainbowfish: 7,
   autumn_fish: 10, // Maple Betta — the rarest takes the full journey
 };
 function growLevel(speciesId) { return GROW_LEVEL[speciesId] || 10; }
@@ -330,19 +338,123 @@ function decorCatalog() {
   if (_decorCache) return _decorCache;
   const manifestPath = path.resolve(process.cwd(), 'public/assets/furniture/manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  _decorCache = manifest.items.map((it, idx) => ({
+  // manifest has duplicate ids (old art + replacement art, e.g. gray rocks):
+  // keep only the LAST entry per id so shop/rendering use the newest art
+  const lastIdx = {};
+  manifest.items.forEach((it, idx) => { lastIdx[it.id] = idx; });
+  _decorCache = manifest.items.filter((it, idx) => lastIdx[it.id] === idx).map((it) => {
+    const idx = lastIdx[it.id];
+    return {
     id: it.id,
     name: it.name,
     file: `assets/furniture/${it.file}`,
-    price: idx <= 30 ? 120 : idx <= 61 ? 300 : 600,
+    // Journey furniture prices rise by realm: Pond 200 ... Crystal Springs 600
+    price: (decorUnlockLevel(it.id) && decorUnlockLevel(it.id) <= 50)
+      ? 200 + 100 * Math.floor((decorUnlockLevel(it.id) - 1) / 10)
+      : (idx <= 30 ? 120 : idx <= 61 ? 300 : 600),
     index: idx,
     event: it.event || null,
-    shop: it.shop !== false, // legacy items (shop:false) stay owned but unbuyable
-  }));
+    // legacy items (shop:false) stay owned but unbuyable, unless the Journey
+    // brings them back as a level unlock
+    shop: it.shop !== false || decorUnlockLevel(it.id) != null,
+    unlock_level: decorUnlockLevel(it.id),
+    unlock_realm: unlockRealm('decor', it.id),
+    };
+  });
   return _decorCache;
 }
 function decorItem(decoId) {
   return decorCatalog().find((d) => d.id === decoId) || null;
+}
+
+// ---- Ocean Journey: level unlocks (Freshwater Lv 1-50 live; Saltwater later) ----
+// Odd levels unlock furniture, even levels unlock a fish. Lv x10 = signature
+// fish + realm chest. Starter pair (Sakura/Azure) unlocks at Lv 1, outside
+// the 50. Retired decor in this list returns to the shop as a level unlock.
+const JOURNEY_REALMS = [
+  { id: 'pond_meadow', name: 'Pond Meadow', zone: 'Freshwater', from: 1, to: 10, chest: { coins: 500, gems: 5 }, unlocks: [
+    [1, 'decor', 'deco_grass_stone_tuft'], [2, 'fish', 'red_shrimp'],
+    [3, 'decor', 'deco_lush_leaf_plant'], [4, 'fish', 'snail'],
+    [5, 'decor', 'deco_log_tunnel'], [6, 'fish', 'lemon_drop_goldfish'],
+    [7, 'decor', 'deco_lily_leaf_plant'], [8, 'fish', 'blue_shrimp'],
+    [9, 'decor', 'deco_lily_flower'], [10, 'fish', 'danio_zebra'],
+  ] },
+  { id: 'river_stream', name: 'River Stream', zone: 'Freshwater', from: 11, to: 20, chest: { coins: 750, gems: 8 }, unlocks: [
+    [11, 'decor', 'deco_flat_stone_stack'], [12, 'fish', 'tetra_neon'],
+    [13, 'decor', 'deco_stone_bridge'], [14, 'fish', 'bottom_fish'],
+    [15, 'decor', 'deco_wood_driftwood'], [16, 'fish', 'swordtail_blue'],
+    [17, 'decor', 'deco_waterwheel'], [18, 'fish', 'swordtail_gold'],
+    [19, 'decor', 'deco_dock'], [20, 'fish', 'swordtail_red'],
+  ] },
+  { id: 'lakeside_grove', name: 'Lakeside Grove', zone: 'Freshwater', from: 21, to: 30, chest: { coins: 1000, gems: 10 }, unlocks: [
+    [21, 'decor', 'deco_leaf_arch_cave'], [22, 'fish', 'gourami_pearl'],
+    [23, 'decor', 'deco_lush_fern_plant'], [24, 'fish', 'fullmoon_betta'],
+    [25, 'decor', 'deco_red_leaf_plant'], [26, 'fish', 'female_betta'],
+    [27, 'decor', 'deco_lantern_stone'], [28, 'fish', 'veiltail_betta'],
+    [29, 'decor', 'deco_hut'], [30, 'fish', 'plakat_betta'],
+  ] },
+  { id: 'swamp_hollow', name: 'Swamp Hollow', zone: 'Freshwater', from: 31, to: 40, chest: { coins: 1500, gems: 15 }, unlocks: [
+    [31, 'decor', 'deco_stump'], [32, 'fish', 'yellow_shrimp'],
+    [33, 'decor', 'deco_mossy_log_cave'], [34, 'fish', 'ember_clownfish'],
+    [35, 'decor', 'deco_hollow_mossy_log'], [36, 'fish', 'crowntail_betta'],
+    [37, 'decor', 'deco_wood_tree_bare'], [38, 'fish', 'midnight_moor'],
+    [39, 'decor', 'deco_duckweed'], [40, 'fish', 'pleco'],
+  ] },
+  { id: 'crystal_springs', name: 'Crystal Springs', zone: 'Freshwater', from: 41, to: 50, chest: { coins: 2500, gems: 25 }, unlocks: [
+    [41, 'decor', 'deco_rocks_gray'], [42, 'fish', 'opal_guppy'],
+    [43, 'decor', 'deco_rocks_purple'], [44, 'fish', 'crystal_tetra'],
+    [45, 'decor', 'deco_crystal_blue'], [46, 'fish', 'spring_rasbora'],
+    [47, 'decor', 'deco_waterfall'], [48, 'fish', 'prism_rainbowfish'],
+    [49, 'decor', 'deco_crystal_cluster'], [50, 'fish', 'royal_shrimp'],
+  ] },
+];
+// Saltwater realms are on the map but not open yet (Lv 51-130, art pending).
+const JOURNEY_SALTWATER = ['Coral Garden', 'Jelly Abyss', 'Volcanic Vents', 'Sunken Ruins',
+  'Crystal Trench', 'Frozen Depths', 'Abyssal Bloom', 'Ocean Nexus'];
+
+const FISH_UNLOCK = { sakura_goldfish: 1, azure_tang: 1 };
+const DECOR_UNLOCK = {};
+const UNLOCK_REALM = {}; // "fish:<id>" / "decor:<id>" -> realm name
+for (const realm of JOURNEY_REALMS) {
+  for (const [level, kind, id] of realm.unlocks) {
+    if (kind === 'fish') FISH_UNLOCK[id] = level; else DECOR_UNLOCK[id] = level;
+    UNLOCK_REALM[`${kind}:${id}`] = realm.name;
+  }
+}
+DECOR_UNLOCK.deco_purple_pumice_rock = 77;
+UNLOCK_REALM['decor:deco_purple_pumice_rock'] = 'Volcanic Vents';
+function fishUnlockLevel(speciesId) { return FISH_UNLOCK[speciesId] || null; }
+function decorUnlockLevel(decoId) { return DECOR_UNLOCK[decoId] || null; }
+function unlockRealm(kind, id) { return UNLOCK_REALM[`${kind}:${id}`] || null; }
+
+// Player XP curve for the Journey: fast early, slower later. Total XP is
+// cumulative; past XP earned under the old 100/level curve counts in full,
+// so nobody is demoted (effective level never drops below the stored level).
+function xpNeed(level) { // XP to go from `level` to level+1
+  if (level < 11) return 25;
+  if (level < 51) return 50;
+  if (level < 101) return 100;
+  return 150;
+}
+function xpThreshold(level) { // total XP needed to reach `level`
+  let total = 0;
+  for (let l = 1; l < level; l++) total += xpNeed(l);
+  return total;
+}
+function levelFromXp(xp) {
+  let level = 1;
+  while (level < 200 && xp >= xpThreshold(level + 1)) level++;
+  return level;
+}
+function effectiveLevel(wallet) {
+  if (!wallet) return 1;
+  return Math.max(wallet.level || 1, levelFromXp(wallet.xp || 0));
+}
+function xpProgress(wallet) {
+  const level = effectiveLevel(wallet);
+  const need = xpNeed(level);
+  const into = Math.max(0, Math.min(need, (wallet.xp || 0) - xpThreshold(level)));
+  return { level, xp: wallet.xp || 0, into, need };
 }
 
 // ---- quests ----
@@ -388,4 +500,7 @@ module.exports = {
   decorCatalog, decorItem,
   QUEST_DEFS, periodKey,
   COIN_PACKS,
+  JOURNEY_REALMS, JOURNEY_SALTWATER, FISH_UNLOCK, DECOR_UNLOCK,
+  fishUnlockLevel, decorUnlockLevel, unlockRealm,
+  xpNeed, xpThreshold, levelFromXp, effectiveLevel, xpProgress,
 };

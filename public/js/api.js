@@ -90,6 +90,8 @@ const Api = (() => {
     wipeDirt: (ids) => post("/api/dirt/wipe", { ids }),
     filterDirt: () => post("/api/dirt/filter"),
     decorCatalog: () => get("/api/decor/catalog"),
+    journey: () => get("/api/journey"),
+    claimChest: (realm_id) => post("/api/journey/chest", { realm_id }),
     buyDecor: (deco_id) => post("/api/shop/decor/buy", { deco_id }),
     placeDecor: (deco_id, tank, x, y, tank_num) => post("/api/decor/place", { deco_id, tank, x, y, tank_num }),
     moveDecor: (id, x, y) => post("/api/decor/move", { id, x, y }),

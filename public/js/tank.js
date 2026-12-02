@@ -19,14 +19,17 @@ const SWIM8_IDS = new Set(["ember_clownfish", "lemon_drop_goldfish", "sakura_gol
 /* Danio, Tetra & Gourami: swim with 2 side frames (1-2) alternating.
    (Frames 3-4 are mirrors — the game already flips via e.dir, so using
    them in the cycle causes constant flip-flopping.) */
-const TAILBEAT_IDS = new Set(["danio_zebra", "tetra_neon", "gourami_pearl", "danio_tetra"]);
+const TAILBEAT_IDS = new Set(["danio_zebra", "tetra_neon", "gourami_pearl", "danio_tetra", "opal_guppy", "crystal_tetra", "spring_rasbora", "prism_rainbowfish"]);
 const TAILBEAT_SEQ = [1, 2];
+/* Crystal Springs fish: 4-frame tail-bend swim cycle (frames 1-4). */
+const CRYSTAL_IDS = new Set(["opal_guppy", "crystal_tetra", "spring_rasbora", "prism_rainbowfish"]);
+const CRYSTAL_SEQ = [1, 2, 3, 4];
 
 /* Schooling: tetras and danios swim together in formation when 2+ share
    a tank — side by side and synchronized, then they split up for a while
    and regroup. They also skip the front pose (idle shows a side frame). */
-const SCHOOL_IDS = new Set(["tetra_neon", "danio_zebra", "danio_tetra"]);
-const NO_FRONT_IDS = new Set(["tetra_neon", "danio_zebra", "danio_tetra", "royal_shrimp"]);
+const SCHOOL_IDS = new Set(["tetra_neon", "danio_zebra", "danio_tetra", "crystal_tetra", "spring_rasbora", "opal_guppy"]);
+const NO_FRONT_IDS = new Set(["tetra_neon", "danio_zebra", "danio_tetra", "royal_shrimp", "crystal_tetra", "spring_rasbora", "opal_guppy", "prism_rainbowfish"]);
 
 /* Oldflower Betta: swims normally, then every so often does a graceful
    barrel roll (frames 8-11) before resuming. */
@@ -471,9 +474,12 @@ class TankView {
     // danio/tetra/gourami: alternate their 2 side frames; the tail flex below
     // provides the visible wag since the frames are very similar.
     const isTailbeat = e.data && TAILBEAT_IDS.has(e.data.species_id);
-    const pickSwim = (rate) => isTailbeat
-      ? TAILBEAT_SEQ[Math.floor(e.animT * rate) % TAILBEAT_SEQ.length]
-      : 1 + Math.floor(e.animT * rate) % swimN;
+    const isCrystal = e.data && CRYSTAL_IDS.has(e.data.species_id);
+    const pickSwim = (rate) => isCrystal
+      ? CRYSTAL_SEQ[Math.floor(e.animT * rate) % CRYSTAL_SEQ.length]
+      : isTailbeat
+        ? TAILBEAT_SEQ[Math.floor(e.animT * rate) % TAILBEAT_SEQ.length]
+        : 1 + Math.floor(e.animT * rate) % swimN;
     switch (e.state) {
       case "idle":
         // Goldfish, tetras and danios don't use front pose (0) — use swim frame 1 instead
@@ -936,12 +942,15 @@ Object.assign(TankView.prototype, {
     // cory eating (5) renders 30% smaller
     let base = base0;
     if (e.group === "betta" && frame === 0) base = base0 * (f.species_id === "female_betta" ? 0.7 : 0.8);
+    else if (CRYSTAL_IDS.has(f.species_id) && frame === 0) base = base0 * 0.8; // front pose renders a bit smaller
     else if (e.group === "betta" && frame === 6) base = base0 * 0.85;
     else if (e.group === "goldfish" && (frame === 6 || (SWIM8_IDS.has(f.species_id) && frame === 10))) base = base0 * 0.8;
     else if (e.group === "goldfish" && (frame === 11 || (!SWIM8_IDS.has(f.species_id) && frame === 7))) base = base0 * 0.8;
     else if (e.group === "bottom_fish" && (frame === 0 || frame === 5)) base = base0 * 0.7;
     const im = loadImg(spriteURL(f.species_id, frame, f.gender));
-    const [x, y] = fracToPx(e.px, e.py, v, T.w, T.h);
+    let [x, y] = fracToPx(e.px, e.py, v, T.w, T.h);
+    if (CRYSTAL_IDS.has(f.species_id) && (e.state === "idle" || e.state === "sleep"))
+      y += Math.sin((e.animT || 0) * 2.2) * 3 * v.s; // soft hover bob
     const w = base * v.s;
     const h = imgReady(im) ? w * (im.naturalHeight / im.naturalWidth) : w * .7;
 
@@ -958,12 +967,12 @@ Object.assign(TankView.prototype, {
     this.ctx.save();
     this.ctx.translate(x, y);
     this.ctx.scale(e.dir, 1);
-    if (e.state === "swim" && (f.species_id === "veiltail_betta" || f.species_id === "fullmoon_betta" || f.species_id === "plakat_betta" || f.species_id === "azure_plakat_betta" || f.species_id === "maple_rose_betta" || f.species_id === "maple_coral_betta" || f.species_id === "maple_ember_betta" || f.species_id === "maple_storm_betta" || f.species_id === "autumn_fish" || f.species_id === "rose_halfmoon_betta" || f.species_id === "maple_veil_betta" || f.species_id === "golden_veil_betta" || f.species_id === "danio_zebra" || f.species_id === "tetra_neon" || f.species_id === "gourami_pearl" || f.species_id === "danio_tetra")) {
+    if (e.state === "swim" && (f.species_id === "veiltail_betta" || f.species_id === "fullmoon_betta" || f.species_id === "plakat_betta" || f.species_id === "azure_plakat_betta" || f.species_id === "maple_rose_betta" || f.species_id === "maple_coral_betta" || f.species_id === "maple_ember_betta" || f.species_id === "maple_storm_betta" || f.species_id === "autumn_fish" || f.species_id === "rose_halfmoon_betta" || f.species_id === "maple_veil_betta" || f.species_id === "golden_veil_betta" || f.species_id === "danio_zebra" || f.species_id === "tetra_neon" || f.species_id === "gourami_pearl" || f.species_id === "danio_tetra" || CRYSTAL_IDS.has(f.species_id))) {
       // tail-beat: a shear anchored at the head, so the tail and fins flex
       // side to side while the head stays steady — reads as natural swimming
       // instead of a rigid sprite sliding around.
       const ph = (e.animT || 0) * 9;
-      const flex = 0.11 * Math.sin(ph);
+      const flex = (CRYSTAL_IDS.has(f.species_id) ? 0.065 : 0.11) * Math.sin(ph);
       this.ctx.translate(w / 2, 0);            // head to origin
       this.ctx.transform(1, -flex, 0, 1, 0, 0); // shear: tail swings, head steady
       this.ctx.translate(-w / 2, 0);

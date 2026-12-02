@@ -125,6 +125,10 @@ const SCHEMA = `
       north INTEGER NOT NULL DEFAULT 0, state TEXT,
       chat_text TEXT, chat_until INTEGER, animals TEXT, updated_at INTEGER);
     CREATE INDEX IF NOT EXISTS idx_meadow_presence_owner ON meadow_presence(owner_id, room, updated_at);
+    -- Ocean Journey: realm chest claimed once per realm
+    CREATE TABLE IF NOT EXISTS journey_chests(
+      user_id INTEGER, realm_id TEXT, claimed_at INTEGER,
+      PRIMARY KEY(user_id, realm_id));
     CREATE TABLE IF NOT EXISTS friends(
       user_id INTEGER, friend_id INTEGER, status TEXT, created_at INTEGER,
       PRIMARY KEY(user_id, friend_id));

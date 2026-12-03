@@ -203,6 +203,25 @@ input{font-family:inherit}
 }
 .hud-btn:active{transform:scale(.92)}
 .hud-btn img{width:24px;height:24px;object-fit:contain;pointer-events:none;vertical-align:middle}
+/* phones: compact HUD so player + all three currencies fit on the top row
+   (with 6-digit balances the food chip was being cut off the right edge) */
+@media (max-width:520px){
+  #hud-top{gap:4px;padding-left:6px;padding-right:6px}
+  .hud-left,.hud-right{gap:4px;min-width:0}
+  .hud-currencies{gap:3px;max-width:100%}
+  .hud-chip{font-size:11.5px;padding:4px 7px;gap:4px}
+  .hud-currencies .hud-chip{padding:4px 6px}
+  .hud-chip img.hud-ic{width:17px;height:17px}
+  #hud-player{max-width:26vw;overflow:hidden;min-width:0}
+  #hud-player .hud-av{width:18px;height:18px}
+  .hud-plus{width:19px;height:19px;font-size:13px;margin-left:-3px}
+  .hud-btn{width:29px;height:29px}
+  .hud-btn img{width:21px;height:21px}
+}
+/* very narrow screens: let the currency group wrap instead of clipping */
+@media (max-width:350px){
+  .hud-currencies{flex-wrap:wrap;justify-content:flex-end}
+}
 #btn-edit.on{background:var(--green);border-color:var(--green-d)}
 
 /* floating action buttons on home */

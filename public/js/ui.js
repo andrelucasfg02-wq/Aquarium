@@ -885,6 +885,101 @@ const UI = (() => {
   function journeyLocked(unlockLevel, owned) {
     return !!(unlockLevel && unlockLevel > 1 && ((state.wallets && state.wallets.level) || 1) < unlockLevel && !owned);
   }
+
+  /* Ocean Journey permanent event: match-3 node game (Candy-Crush style).
+     Win the node -> server levels you up and unlocks the reward, shown giant. */
+  const OJ_TOK = ["🐚", "⭐", "🍃", "🫧", "💎", "🪸"];
+  let oj = null;
+  function ojShowUnlock(unlock, coins) {
+    const ov = $("oj-win");
+    if (!ov || !unlock) return;
+    const img = unlock.kind === "fish" ? spriteURL(unlock.id, 1) : (unlock.file || "");
+    ov.innerHTML = `<div class="card"><img src="${esc(img)}" alt="">
+      <h2>${t("journey.unlocked")}</h2><p>${esc(unlock.name)} · Lv ${unlock.level}</p>
+      <p>${CUR_GOLD} +${fmtCoins(coins || 0)}</p>
+      <button class="oj-play" id="oj-continue" style="width:auto;padding:13px 34px">${t("journey.continue")}</button></div>`;
+    ov.classList.add("show");
+    AudioFX.coin();
+    $("oj-continue").onclick = async () => {
+      ov.classList.remove("show");
+      await App.refresh(); renderJourney();
+    };
+  }
+  function ojStart(ev) {
+    const N = 8, rnd = () => Math.floor(Math.random() * 6);
+    oj = { N, g: [], sel: null, score: 0, moves: ev.moves, target: ev.target, busy: false, over: false };
+    const newType = (r, c) => {
+      let ty;
+      do { ty = rnd(); } while ((c > 1 && oj.g[r][c - 1] === ty && oj.g[r][c - 2] === ty) ||
+                                (r > 1 && oj.g[r - 1][c] === ty && oj.g[r - 2][c] === ty));
+      return ty;
+    };
+    for (let r = 0; r < N; r++) { oj.g[r] = []; for (let c = 0; c < N; c++) oj.g[r][c] = newType(r, c); }
+    const wrap = $("oj-game");
+    wrap.hidden = false;
+    wrap.innerHTML = `<div class="oj-hud"><span>⭐ <span id="oj-score">0</span>/${ev.target}</span>
+      <span>👆 <span id="oj-moves">${ev.moves}</span> ${t("journey.moves", { n: "" })}</span></div>
+      <div class="oj-board" id="oj-board"></div>`;
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const matches = () => {
+      const m = new Set();
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const ty = oj.g[r][c]; if (ty < 0) continue;
+        if (c < N - 2 && oj.g[r][c + 1] === ty && oj.g[r][c + 2] === ty) [0, 1, 2].forEach((k) => m.add(r + "," + (c + k)));
+        if (r < N - 2 && oj.g[r + 1][c] === ty && oj.g[r + 2][c] === ty) [0, 1, 2].forEach((k) => m.add((r + k) + "," + c));
+      }
+      return m;
+    };
+    const draw = (pop) => {
+      pop = pop || new Set();
+      const board = $("oj-board"); if (!board) return;
+      board.innerHTML = "";
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const d = document.createElement("div");
+        d.className = "oj-cell oj-t" + oj.g[r][c] + (pop.has(r + "," + c) ? " pop" : "") +
+          (oj.sel && oj.sel[0] === r && oj.sel[1] === c ? " sel" : "");
+        d.textContent = OJ_TOK[oj.g[r][c]];
+        d.onclick = () => tap(r, c);
+        board.appendChild(d);
+      }
+      const sc = $("oj-score"), mv = $("oj-moves");
+      if (sc) sc.textContent = oj.score;
+      if (mv) mv.textContent = oj.moves;
+    };
+    const resolve = async () => {
+      let m = matches();
+      while (m.size) {
+        draw(m); AudioFX.pop && AudioFX.pop(); await wait(240);
+        oj.score += m.size * 20;
+        m.forEach((k) => { const [r, c] = k.split(",").map(Number); oj.g[r][c] = -1; });
+        for (let c = 0; c < N; c++) {
+          let w = N - 1;
+          for (let r = N - 1; r >= 0; r--) if (oj.g[r][c] >= 0) oj.g[w--][c] = oj.g[r][c];
+          while (w >= 0) oj.g[w--][c] = rnd();
+        }
+        draw(); await wait(220); m = matches();
+      }
+      if (!oj.over && oj.score >= oj.target) {
+        oj.over = true;
+        const r = await Api.journeyWin(oj.score);
+        if (r.ok) ojShowUnlock(r.unlock, r.coins);
+        else { toast(r.error || ""); await App.refresh(); renderJourney(); }
+      }
+    };
+    const tap = async (r, c) => {
+      if (!oj || oj.busy || oj.over || oj.moves <= 0) return;
+      if (!oj.sel) { oj.sel = [r, c]; draw(); return; }
+      const [r2, c2] = oj.sel; oj.sel = null;
+      if (Math.abs(r - r2) + Math.abs(c - c2) !== 1) { oj.sel = [r, c]; draw(); return; }
+      oj.busy = true;
+      [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); await wait(200);
+      if (!matches().size) { [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); }
+      else { oj.moves--; await resolve(); }
+      oj.busy = false;
+    };
+    draw();
+    wrap.scrollIntoView({ behavior: "smooth" });
+  }
   async function renderJourney() {
     const body = $("screen-body");
     body.innerHTML = `<div class="empty">${t("common.loading")}</div>`;
@@ -900,7 +995,32 @@ const UI = (() => {
     const allUnlocks = realms.flatMap((x) => x.unlocks.map((u) => ({ ...u, realm: x.name })));
     const next = allUnlocks.find((u) => u.level > level);
     const pct = r.need ? Math.round(100 * (r.into || 0) / r.need) : 0;
-    let html = `<div class="journey-map"><img src="assets/journey/world-map.jpg" alt="Ocean Journey"></div>
+    const ev = r.event || { node: level + 1, target: 460, moves: 18, skip_gems: 75, unlock: next };
+    const fishOf = realm.unlocks.filter((u) => u.kind === "fish");
+    const featured = [fishOf[0], fishOf[2], fishOf[4]].filter(Boolean);
+    const nodeIdx = Math.max(0, Math.min(9, (level + 1) - realm.from));
+    const swimFish = (ev.unlock && ev.unlock.kind === "fish") ? ev.unlock.id
+      : (featured[0] ? featured[0].id : "opal_guppy");
+    let html = `<div class="oj-event-card"><h3>🐚 ${t("journey.title")}</h3>
+      <div class="sub">${t("journey.event")}</div>
+      <div class="oj-map" style="margin-top:10px"><img class="bg" src="assets/journey/${realm.id === "pond_meadow" ? "pond-meadow" : "world-map"}.jpg" alt="">
+      <img class="oj-swimmer" id="oj-swimmer" src="${esc(spriteURL(swimFish, 2))}" alt="">
+      ${realm.unlocks.map((u, i) => {
+        const cls = u.level <= level ? "done" : (u.level === level + 1 ? "now" : "");
+        const label = u.level <= level ? "✓" : (i === 9 ? "🎁" : u.level);
+        return `<div class="oj-node ${cls}" style="left:${POND_BADGES[i][0]}%;top:${POND_BADGES[i][1]}%">${label}</div>`;
+      }).join("")}</div>
+      <div class="oj-island"><b>🏝️ ${esc(realm.name)}</b>
+        <div class="oj-fishrow">${featured.map((u) =>
+          `<div class="oj-slot${u.level <= level ? "" : " locked"}"><img src="${esc(spriteURL(u.id, 1))}" alt=""></div>`).join("")}
+          <div><b>${t("journey.island_fish")}</b><br><small>${next ? t("journey.next_unlock", { lvl: next.level, name: esc(next.name) }) : t("journey.complete")}</small></div>
+        </div></div>
+      ${ev.done ? `<div class="empty" style="color:#fff">${t("journey.complete")}</div>`
+        : `<button class="oj-play" id="oj-play">${t("journey.play_node", { n: ev.node })}</button>
+           <button class="oj-skip" id="oj-skip">${t("journey.skip", { gems: ev.skip_gems })}</button>`}
+      <div id="oj-game" hidden></div></div>
+      <div class="oj-win" id="oj-win"></div>
+      <div class="journey-map"><img src="assets/journey/world-map.jpg" alt="Ocean Journey"></div>
       <div class="journey-progress"><b>${t("journey.progress", { lvl: level, into: r.into || 0, need: r.need || 0, next: level + 1 })}</b>
       <div class="journey-bar"><div style="width:${pct}%"></div></div>
       ${next ? `<div class="sub">${t("journey.next_unlock", { lvl: next.level, name: esc(next.name) })} · ${esc(next.realm)}</div>` : ""}
@@ -908,14 +1028,6 @@ const UI = (() => {
       <div class="journey-realms">${realms.map((x) =>
         `<button class="pill-btn${x.id === realm.id ? " active" : ""}" data-realm="${esc(x.id)}">${level > x.to ? "✓ " : ""}${esc(x.name)}<br><span>Lv ${x.from}–${x.to}</span></button>`).join("")}
       </div>`;
-    if (realm.id === "pond_meadow") {
-      html += `<div class="journey-map pond"><img src="assets/journey/pond-meadow.jpg" alt="Pond Meadow">` +
-        realm.unlocks.map((u, i) => {
-          const cls = u.level <= level ? "done" : (u.level === level + 1 ? "now" : "lock");
-          const label = u.level <= level ? "✓" : (u.level === level + 1 ? u.level : "🔒");
-          return `<div class="journey-badge ${cls}" style="left:${POND_BADGES[i][0]}%;top:${POND_BADGES[i][1]}%">${label}</div>`;
-        }).join("") + `</div>`;
-    }
     html += `<h3>🐚 ${esc(realm.name)} <span class="tag">Lv ${realm.from}–${realm.to}</span></h3>`;
     for (const u of realm.unlocks) {
       const unlocked = u.level <= level;
@@ -939,6 +1051,23 @@ const UI = (() => {
       </div>
       <div class="empty">${t("journey.saltwater_soon")}</div>`;
     body.innerHTML = html;
+    const swimmer = $("oj-swimmer");
+    if (swimmer) {
+      const from = POND_BADGES[Math.max(0, nodeIdx - 1)], to = POND_BADGES[nodeIdx];
+      swimmer.style.left = from[0] + "%"; swimmer.style.top = from[1] + "%";
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        swimmer.style.left = to[0] + "%"; swimmer.style.top = to[1] + "%";
+      }));
+    }
+    const playBtn = $("oj-play");
+    if (playBtn) playBtn.onclick = () => ojStart(ev);
+    const skipBtn = $("oj-skip");
+    if (skipBtn) skipBtn.onclick = async () => {
+      skipBtn.disabled = true;
+      const r2 = await Api.journeySkip();
+      if (r2.ok) ojShowUnlock(r2.unlock, r2.coins);
+      else { AudioFX.error(); toast(r2.error || ""); skipBtn.disabled = false; }
+    };
     body.querySelectorAll("[data-realm]").forEach((b) => b.onclick = () => { journeyRealm = b.dataset.realm; renderJourney(); });
     body.querySelectorAll("[data-goshop]").forEach((el) => el.onclick = () => open("shop", el.dataset.goshop === "fish" ? "fish" : "decor"));
     body.querySelectorAll("[data-chest]").forEach((b) => b.onclick = async () => {
@@ -1208,8 +1337,13 @@ const UI = (() => {
         <button class="qs-tab${questsTab === "daily" ? " active" : ""}" data-qtab="daily">☀️ ${t("quest.daily")}${badge(claimable("daily"))}</button>
         <button class="qs-tab${questsTab === "weekly" ? " active" : ""}" data-qtab="weekly">📅 ${t("quest.weekly")}${badge(claimable("weekly"))}</button>
         <button class="qs-tab${questsTab === "games" ? " active" : ""}" data-qtab="games">🎮 ${t("mg.title")}</button>
-      </div>${loginTrackHtml()}<div id="quests-body"></div>`;
+      </div><div class="oj-event-card"><h3>🐚 ${t("journey.title")}</h3>
+        <div class="sub">${t("journey.event")} · Lv ${(state.wallets && state.wallets.level) || 1}</div>
+        <button class="oj-play" id="oj-open">${t("journey.open")}</button></div>
+      ${loginTrackHtml()}<div id="quests-body"></div>`;
     body.querySelectorAll("[data-qtab]").forEach((b) => b.onclick = () => { questsTab = b.dataset.qtab; renderQuestsScreen(); });
+    const ojOpen = $("oj-open");
+    if (ojOpen) ojOpen.onclick = () => open("journey");
     const lgBtn = $("lg-claim");
     if (lgBtn) lgBtn.onclick = async () => {
       lgBtn.disabled = true;

@@ -1223,7 +1223,45 @@ module.exports = function gameRoutes(db) {
         return { level, kind, id, name: d ? d.name : id, file: d ? d.file : null };
       }),
     }));
-    res.json({ ok: true, ...C.xpProgress(w), realms, saltwater: C.JOURNEY_SALTWATER });
+    const lvl = C.effectiveLevel(w);
+    const node = Math.min(50, lvl + 1);
+    res.json({ ok: true, ...C.xpProgress(w), realms, saltwater: C.JOURNEY_SALTWATER,
+      event: { node, done: lvl >= 50, target: C.journeyTarget(node),
+               moves: C.JOURNEY_MOVES, skip_gems: C.JOURNEY_SKIP_GEMS,
+               unlock: C.journeyUnlock(node) } });
+  }));
+
+  // Win the match-3 node: level up to the node and unlock its reward.
+  const journeyAdvance = async (uid, w, node) => {
+    const need = Math.max(0, C.xpThreshold(node) - (w.xp || 0));
+    const coins = 100 + node * 10;
+    await db.tx(async (txDb) => {
+      const Ht = helpers(txDb);
+      if (need > 0) await Ht.addXp(uid, need);
+      else await txDb.run('UPDATE wallets SET level=MAX(level,?) WHERE user_id=?', node, uid);
+      await Ht.addCoins(uid, coins);
+    });
+    return { ok: true, node, coins, unlock: C.journeyUnlock(node) };
+  };
+  r.post('/journey/win', ah(async (req, res) => {
+    const uid = req.user.id;
+    const w = await H.getWallet(uid);
+    const node = C.effectiveLevel(w) + 1;
+    if (node > 50) return res.status(400).json({ ok: false, error: 'journey complete' });
+    const score = Number((req.body || {}).score) || 0;
+    if (score < C.journeyTarget(node))
+      return res.status(400).json({ ok: false, error: 'score too low' });
+    res.json(await journeyAdvance(uid, w, node));
+  }));
+  r.post('/journey/skip', ah(async (req, res) => {
+    const uid = req.user.id;
+    const w = await H.getWallet(uid);
+    const node = C.effectiveLevel(w) + 1;
+    if (node > 50) return res.status(400).json({ ok: false, error: 'journey complete' });
+    if ((w.gems || 0) < C.JOURNEY_SKIP_GEMS)
+      return res.status(400).json({ ok: false, error: `💎 ${C.JOURNEY_SKIP_GEMS}` });
+    await db.run('UPDATE wallets SET gems=gems-? WHERE user_id=?', C.JOURNEY_SKIP_GEMS, uid);
+    res.json(await journeyAdvance(uid, w, node));
   }));
 
   r.post('/journey/chest', ah(async (req, res) => {

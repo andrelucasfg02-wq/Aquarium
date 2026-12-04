@@ -450,6 +450,21 @@ function effectiveLevel(wallet) {
   if (!wallet) return 1;
   return Math.max(wallet.level || 1, levelFromXp(wallet.xp || 0));
 }
+// Permanent Ocean Journey event (match-3): win a node to level up and unlock.
+// 3 featured fish per island are shown in the event card; furniture unlocks
+// stay as they are. Skipping a node costs gems (Cat's 50-100 range).
+const JOURNEY_SKIP_GEMS = 75;
+const JOURNEY_MOVES = 18;
+function journeyTarget(node) { return 400 + node * 20; }
+function journeyUnlock(node) {
+  for (const realm of JOURNEY_REALMS)
+    for (const [level, kind, id] of realm.unlocks)
+      if (level === node) return { level, kind, id, realm: realm.name,
+        name: kind === 'fish' ? (SPECIES_NAMES[id] || id)
+          : ((decorItem(id) || {}).name || id),
+        file: kind === 'decor' ? ((decorItem(id) || {}).file || null) : null };
+  return null;
+}
 function xpProgress(wallet) {
   const level = effectiveLevel(wallet);
   const need = xpNeed(level);
@@ -503,4 +518,5 @@ module.exports = {
   JOURNEY_REALMS, JOURNEY_SALTWATER, FISH_UNLOCK, DECOR_UNLOCK,
   fishUnlockLevel, decorUnlockLevel, unlockRealm,
   xpNeed, xpThreshold, levelFromXp, effectiveLevel, xpProgress,
+  JOURNEY_SKIP_GEMS, JOURNEY_MOVES, journeyTarget, journeyUnlock,
 };

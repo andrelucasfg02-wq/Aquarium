@@ -837,3 +837,41 @@ svg.prof-avatar, svg.gb-avatar { object-fit: initial; padding: 0; }
 .journey-lv{flex:none;width:34px;height:34px;border-radius:50%;background:#d9f0de;color:#2f6b42;
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
 .journey-lv.done{background:#1d9e75;color:#fff}
+
+/* Ocean Journey permanent event (match-3) */
+.oj-event-card{background:linear-gradient(135deg,#7fd4f2,#1b7fb8);border-radius:18px;padding:14px;margin-bottom:12px;color:#fff;box-shadow:0 8px 24px rgba(11,94,134,.35)}
+.oj-event-card h3{margin:0;color:#fff}
+.oj-event-card .sub{color:#eaf9ff}
+.oj-map{position:relative;border-radius:16px;overflow:hidden;margin-bottom:10px;border:3px solid #ffffffcc}
+.oj-map>img.bg{display:block;width:100%}
+.oj-node{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #ffb703;display:grid;place-items:center;font-weight:900;color:#7a4a00;box-shadow:0 4px 10px rgba(0,0,0,.35);z-index:2;font-size:14px}
+.oj-node.done{background:#8be28b;border-color:#2e9e4f;color:#fff}
+.oj-node.now{background:#ff5d8f;border-color:#fff;color:#fff;animation:ojpulse 1s infinite alternate}
+@keyframes ojpulse{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.18)}}
+.oj-swimmer{position:absolute;width:78px;z-index:3;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4));transition:left 2.2s ease-in-out,top 2.2s ease-in-out;transform:translate(-50%,-88%);pointer-events:none}
+.oj-island{background:#ffffffee;border-radius:16px;padding:12px;margin-bottom:10px;color:#173a4d}
+.oj-fishrow{display:flex;gap:10px;align-items:center;margin-top:8px}
+.oj-slot{width:62px;height:62px;border-radius:16px;background:#dff4ff;display:grid;place-items:center;font-size:28px;flex:none}
+.oj-slot img{width:58px;height:48px;object-fit:contain}
+.oj-slot.locked img{filter:grayscale(.9);opacity:.55}
+.oj-play{width:100%;margin-top:12px;padding:14px;border:0;border-radius:16px;background:#ff5d8f;color:#fff;font-size:18px;font-weight:900;box-shadow:0 6px 0 #c9184a;cursor:pointer}
+.oj-play:active{transform:translateY(4px);box-shadow:0 2px 0 #c9184a}
+.oj-skip{width:100%;margin-top:10px;padding:11px;border:2px solid #fff;border-radius:16px;background:transparent;color:#fff;font-weight:800;cursor:pointer}
+.oj-hud{display:flex;justify-content:space-between;font-weight:900;margin:12px 2px 8px;color:#0b5e86}
+.oj-board{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;background:rgba(11,94,134,.75);padding:9px;border-radius:20px}
+.oj-cell{aspect-ratio:1;border-radius:26%;display:grid;place-items:center;font-size:clamp(19px,6.5vw,29px);cursor:pointer;transition:transform .18s,opacity .18s;box-shadow:inset 0 -4px 0 rgba(0,0,0,.15),0 3px 6px rgba(0,0,0,.25);user-select:none}
+.oj-cell.sel{outline:4px solid #fff;transform:scale(1.12)}
+.oj-cell.pop{transform:scale(1.45) rotate(14deg);opacity:0}
+.oj-t0{background:radial-gradient(circle at 35% 30%,#ffd6e8,#ff5d8f)}
+.oj-t1{background:radial-gradient(circle at 35% 30%,#fff3b0,#ffb703)}
+.oj-t2{background:radial-gradient(circle at 35% 30%,#caffbf,#38b000)}
+.oj-t3{background:radial-gradient(circle at 35% 30%,#caf0f8,#0096c7)}
+.oj-t4{background:radial-gradient(circle at 35% 30%,#e0aaff,#7b2cbf)}
+.oj-t5{background:radial-gradient(circle at 35% 30%,#ffffff,#90e0ef)}
+.oj-win{position:fixed;inset:0;background:rgba(6,47,74,.82);display:none;place-items:center;z-index:999;text-align:center;padding:20px}
+.oj-win.show{display:grid}
+.oj-win .card{animation:ojzoom .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes ojzoom{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.oj-win img{width:min(72vw,330px);filter:drop-shadow(0 0 34px #ffe66d)}
+.oj-win h2{color:#fff;font-size:34px;margin:4px;text-shadow:0 3px 12px #000}
+.oj-win p{color:#ffe66d;font-weight:900;font-size:20px}

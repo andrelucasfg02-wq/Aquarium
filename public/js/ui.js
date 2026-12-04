@@ -8,6 +8,7 @@ const UI = (() => {
   let decorCatalog = null;  // [{id,name,file,price}]
   let eggTimer = null;
   let currentScreen = null; // screen currently open (for refreshScreen)
+  let journeyEntrance = false; // play the island entrance once per map open
   let invTab = "fishes";    // inventory tab: "fishes" | "furniture"
   let invFilter = "all";    // fishes filter: "all" | "tank" | "inventory"
 
@@ -416,6 +417,7 @@ const UI = (() => {
     if (name === "quests" && arg) questsTab = arg === "missions" ? "daily" : arg;
     if (name === "shop" && arg) shopTab = arg;
     if (name === "journey" && arg) journeyRealm = arg;
+    if (name === "journey") journeyEntrance = true;
     if (name === "lab" && arg) labTab = arg;
     if (name === "profile") profileUserId = arg || null;
     $("screen-title").innerHTML = TITLES[name] || esc(name);
@@ -889,6 +891,18 @@ const UI = (() => {
   /* Ocean Journey permanent event: match-3 node game (Candy-Crush style).
      Win the node -> server levels you up and unlocks the reward, shown giant. */
   const OJ_TOK = ["🐚", "⭐", "🍃", "🫧", "💎", "🪸"];
+  /* Entrance dive: [species, top%, size px, delay s, duration s, dir, opacity] */
+  const OJ_DIVE_FISH = [
+    ["azure_plakat_betta", 12, 96, 0, 1.5, 1, 1], ["autumn_fish", 68, 88, .08, 1.45, -1, 1],
+    ["opal_guppy", 30, 64, .05, 1.3, 1, .95], ["crystal_tetra", 48, 58, .18, 1.25, -1, .9],
+    ["danio_zebra", 82, 72, .12, 1.4, 1, .95], ["golden_veil_betta", 22, 104, .22, 1.55, -1, 1],
+    ["prism_rainbowfish", 58, 66, .02, 1.2, 1, .95], ["ember_crown_betta", 40, 92, .3, 1.5, 1, 1],
+    ["spring_rasbora", 74, 52, .28, 1.15, -1, .85], ["blackleaf", 8, 58, .35, 1.3, 1, .8],
+    ["crowntail_betta", 86, 96, .18, 1.6, -1, 1], ["gourami_pearl", 36, 78, .42, 1.45, -1, .95],
+    ["maple_coral_betta", 62, 84, .45, 1.5, 1, .95], ["blue_shrimp", 90, 54, .05, 1.35, 1, .9],
+    ["red_shrimp", 16, 50, .5, 1.25, -1, .9], ["azure_plakat_betta", 52, 44, .55, 1.2, -1, .6],
+    ["autumn_fish", 28, 46, .6, 1.25, 1, .6],
+  ];
   let oj = null;
   function ojShowUnlock(unlock, coins) {
     const ov = $("oj-win");
@@ -1001,14 +1015,19 @@ const UI = (() => {
     const nodeIdx = Math.max(0, Math.min(9, (level + 1) - realm.from));
     const swimFish = (ev.unlock && ev.unlock.kind === "fish") ? ev.unlock.id
       : (featured[0] ? featured[0].id : "opal_guppy");
-    let html = `<div class="oj-event-card"><h3>🐚 ${t("journey.title")}</h3>
+    const enter = journeyEntrance; journeyEntrance = false;
+    const dive = enter ? `<div class="oj-dive" aria-hidden="true"><div class="oj-rays"></div>${
+      OJ_DIVE_FISH.map(([id, top, size, delay, dur, dir, op]) =>
+        `<span class="oj-dive-fish${dir < 0 ? " left" : ""}" style="top:${top}%;--s:${size}px;animation-delay:${delay}s;animation-duration:${dur}s;opacity:${op}"><img src="${esc(spriteURL(id, 1))}" alt=""></span>`).join("")
+      }<div class="oj-dive-title">🐚<span>${t("journey.title")}</span></div></div>` : "";
+    let html = dive + `<div class="oj-event-card${enter ? " oj-enter" : ""}"><h3>🐚 ${t("journey.title")}</h3>
       <div class="sub">${t("journey.event")}</div>
       <div class="oj-map" style="margin-top:10px"><img class="bg" src="assets/journey/${realm.id === "pond_meadow" ? "pond-meadow" : "world-map"}.jpg" alt="">
       <img class="oj-swimmer" id="oj-swimmer" src="${esc(spriteURL(swimFish, 2))}" alt="">
       ${realm.unlocks.map((u, i) => {
         const cls = u.level <= level ? "done" : (u.level === level + 1 ? "now" : "");
         const label = u.level <= level ? "✓" : (i === 9 ? "🎁" : u.level);
-        return `<div class="oj-node ${cls}" style="left:${POND_BADGES[i][0]}%;top:${POND_BADGES[i][1]}%">${label}</div>`;
+        return `<div class="oj-node ${cls}" style="left:${POND_BADGES[i][0]}%;top:${POND_BADGES[i][1]}%;--d:${i * 55}ms">${label}</div>`;
       }).join("")}</div>
       <div class="oj-island"><b>🏝️ ${esc(realm.name)}</b>
         <div class="oj-fishrow">${featured.map((u) =>

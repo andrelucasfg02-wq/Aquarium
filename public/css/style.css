@@ -875,3 +875,79 @@ svg.prof-avatar, svg.gb-avatar { object-fit: initial; padding: 0; }
 .oj-win img{width:min(72vw,330px);filter:drop-shadow(0 0 34px #ffe66d)}
 .oj-win h2{color:#fff;font-size:34px;margin:4px;text-shadow:0 3px 12px #000}
 .oj-win p{color:#ffe66d;font-weight:900;font-size:20px}
+
+/* Ocean Journey island entrance: plays once when the map opens */
+.oj-enter{animation:ojCardIn .55s .55s cubic-bezier(.2,1.35,.4,1) both}
+@keyframes ojCardIn{from{opacity:0;transform:translateY(28px) scale(.96)}to{opacity:1;transform:none}}
+.oj-enter .oj-map{animation:ojMapIn .5s .6s ease-out both}
+@keyframes ojMapIn{from{opacity:.25;transform:translateY(10px)}to{opacity:1;transform:none}}
+.oj-enter .oj-map>img.bg{animation:ojBgIn .95s .62s ease-out both}
+@keyframes ojBgIn{from{transform:scale(1.18);filter:brightness(1.08) saturate(1.12)}to{transform:scale(1);filter:none}}
+.oj-enter .oj-map::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:
+    radial-gradient(circle,rgba(255,255,255,.16) 52%,rgba(255,255,255,.9) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.14) 52%,rgba(255,255,255,.8) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.16) 52%,rgba(255,255,255,.85) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,255,255,.75) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.15) 52%,rgba(255,255,255,.85) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,255,255,.7) 60%,transparent 72%);
+  background-size:30px 30px,20px 20px,26px 26px,16px 16px,28px 28px,18px 18px;
+  background-position:12% 84%,28% 92%,48% 82%,66% 90%,82% 83%,93% 91%;
+  background-repeat:no-repeat;animation:ojBubbles 1.2s .95s ease-out both}
+@keyframes ojBubbles{from{opacity:0;transform:translateY(26px)}25%{opacity:1}to{opacity:0;transform:translateY(-48px)}}
+.oj-enter .oj-node{animation:ojNodePop .5s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(720ms + var(--d,0ms))}
+.oj-enter .oj-node.now{animation:ojNodePop .5s cubic-bezier(.2,1.6,.4,1) both,ojpulse 1s ease-in-out infinite alternate;
+  animation-delay:calc(720ms + var(--d,0ms)),calc(1220ms + var(--d,0ms))}
+@keyframes ojNodePop{0%{opacity:0;transform:translate(-50%,-50%) scale(0) rotate(-35deg)}
+  70%{opacity:1;transform:translate(-50%,-50%) scale(1.28) rotate(6deg)}
+  100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}}
+.oj-enter .oj-swimmer{animation:ojSwimIn .65s .95s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ojSwimIn{from{opacity:0;transform:translate(-50%,-62%) scale(.55)}to{opacity:1;transform:translate(-50%,-88%) scale(1)}}
+.oj-enter .oj-island{animation:ojRise .55s .98s cubic-bezier(.2,1.3,.4,1) both}
+.oj-enter .oj-slot{animation:ojSlotPop .5s cubic-bezier(.2,1.6,.4,1) both}
+.oj-enter .oj-slot:nth-child(1){animation-delay:1.1s}
+.oj-enter .oj-slot:nth-child(2){animation-delay:1.2s}
+.oj-enter .oj-slot:nth-child(3){animation-delay:1.3s}
+@keyframes ojSlotPop{from{opacity:0;transform:scale(.4) translateY(10px)}to{opacity:1;transform:none}}
+.oj-enter .oj-play{animation:ojRise .55s 1.28s cubic-bezier(.2,1.45,.4,1) both}
+.oj-enter .oj-skip{animation:ojRise .5s 1.38s ease-out both}
+@keyframes ojRise{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:none}}
+/* Ocean Journey entrance dive: entering an ocean full of fish */
+.oj-dive{position:fixed;inset:0;z-index:900;pointer-events:none;overflow:hidden;
+  background:linear-gradient(180deg,rgba(72,205,235,.97),rgba(18,122,192,.97) 45%,rgba(5,60,118,.98));
+  animation:ojDive 1.7s ease-in-out both}
+@keyframes ojDive{0%{opacity:0}12%{opacity:1}58%{opacity:1}88%{opacity:0}100%{opacity:0;visibility:hidden}}
+.oj-rays{position:absolute;inset:-20% -10%;
+  background:repeating-linear-gradient(105deg,rgba(255,255,255,.16) 0 34px,transparent 34px 92px);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 78%);mask-image:linear-gradient(180deg,#000,transparent 78%);
+  animation:ojRays 1.7s linear both}
+@keyframes ojRays{from{transform:translateX(-34px)}to{transform:translateX(34px)}}
+.oj-dive::before,.oj-dive::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(circle,rgba(255,255,255,.14) 52%,rgba(255,255,255,.85) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,255,255,.75) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.15) 52%,rgba(255,255,255,.9) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,255,255,.7) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.14) 52%,rgba(255,255,255,.8) 60%,transparent 72%),
+    radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,255,255,.75) 60%,transparent 72%);
+  background-size:26px 26px,16px 16px,32px 32px,14px 14px,22px 22px,18px 18px;
+  background-position:10% 96%,26% 88%,44% 98%,62% 90%,80% 97%,93% 89%;background-repeat:no-repeat;
+  animation:ojDiveBubbles 1.7s ease-out both}
+.oj-dive::after{background-position:18% 92%,36% 99%,55% 87%,71% 96%,88% 90%,97% 98%;animation-delay:.18s}
+@keyframes ojDiveBubbles{from{opacity:0;transform:translateY(9vh)}25%{opacity:1}to{opacity:0;transform:translateY(-34vh)}}
+.oj-dive-fish{position:absolute;left:0;width:var(--s,72px);animation:ojSwimR 1.4s linear both;will-change:transform}
+.oj-dive-fish.left{animation-name:ojSwimL}
+.oj-dive-fish img{display:block;width:100%;filter:drop-shadow(0 8px 10px rgba(0,40,80,.45)) saturate(1.15);
+  animation:ojBob .85s ease-in-out infinite alternate}
+.oj-dive-fish.left img{animation-name:ojBobL}
+@keyframes ojSwimR{from{transform:translateX(-24vw)}to{transform:translateX(118vw)}}
+@keyframes ojSwimL{from{transform:translateX(118vw)}to{transform:translateX(-24vw)}}
+@keyframes ojBob{from{transform:translateY(-5px) rotate(-3deg)}to{transform:translateY(5px) rotate(3deg)}}
+@keyframes ojBobL{from{transform:scaleX(-1) translateY(-5px) rotate(-3deg)}to{transform:scaleX(-1) translateY(5px) rotate(3deg)}}
+.oj-dive-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:#fff;font-size:36px;font-weight:900;text-align:center;text-shadow:0 4px 18px rgba(0,50,100,.65);
+  animation:ojDiveTitle 1.7s ease-in-out both}
+.oj-dive-title span{font-size:30px;letter-spacing:.5px}
+@keyframes ojDiveTitle{0%{opacity:0;transform:scale(.82)}22%{opacity:1;transform:scale(1.04)}
+  45%{opacity:1;transform:scale(1)}68%{opacity:0;transform:scale(1.12)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.oj-enter,.oj-enter *,.oj-node.now{animation:none!important}.oj-dive{display:none!important}}

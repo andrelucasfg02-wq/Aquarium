@@ -998,3 +998,7 @@ button.oj-node{cursor:pointer;font-family:inherit}
 .oj-page .row-card{background:rgba(255,255,255,.96);color:#173a4d}
 .fab-play{width:76px;height:76px;background:transparent!important;border:0!important;box-shadow:none!important;padding:0}
 .fab-play img{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,40,80,.45));animation:ojbob 3.4s ease-in-out infinite alternate}
+/* right-side options smaller, closer to the edge (PLAY stays big) */
+#home-actions{right:4px;gap:7px;align-items:flex-end}
+#home-actions .fab:not(.fab-play){width:42px;height:42px;font-size:19px}
+#home-actions .fab:not(.fab-play) img{width:30px!important;height:30px!important}

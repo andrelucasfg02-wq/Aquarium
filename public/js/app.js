@@ -319,6 +319,7 @@ const App = (() => {
       tank.userZoom = tank.userZoom === 1 ? 2.2 : 1;
       tank.camX = 0; tank.camY = 0;
     };
+    $("btn-journey").onclick = () => UI.open("journey");
     $("btn-bgfx").onclick = () => {
       cancelPlace();
       document.querySelectorAll(".nav-tab").forEach((x) => x.classList.remove("active"));

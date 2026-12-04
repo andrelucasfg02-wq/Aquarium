@@ -978,3 +978,21 @@ svg.prof-avatar, svg.gb-avatar { object-fit: initial; padding: 0; }
 .oj-panel .oj-event-card{margin-bottom:12px}
 .oj-panel .journey-progress,.oj-panel .row-card{background:rgba(255,255,255,.96)}
 @media (prefers-reduced-motion:reduce){.oj-world-bg,.oj-land img{animation:none}}
+
+/* Ocean Journey single pages: map / island / rewards / game */
+.oj-land-zoom{transition:transform .48s ease,opacity .48s ease;transform:translate(-50%,-50%) scale(2.4)!important;opacity:0;z-index:20}
+.oj-page-bg{position:fixed;inset:0;background:url(../assets/journey/ocean-bg.jpg) center/cover no-repeat;z-index:0}
+.oj-page{position:relative;z-index:1;min-height:100dvh;padding:calc(58px + var(--safe-t,0px)) 16px calc(24px + var(--safe-b));color:#fff}
+.oj-back{background:rgba(6,47,94,.65);color:#fff;border:2px solid rgba(255,255,255,.6);border-radius:999px;padding:8px 16px;font-weight:900;cursor:pointer}
+.oj-page-title{color:#fff!important;font-size:24px!important;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.7);margin:10px 0!important}
+.oj-island-art{display:block;width:min(72%,330px);margin:6px auto 0;filter:drop-shadow(0 16px 22px rgba(0,0,0,.5));animation:ojbob 4.6s ease-in-out infinite alternate}
+.oj-featured{justify-content:center;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7);margin-bottom:12px}
+.oj-levels{border:3px solid rgba(255,255,255,.75);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+button.oj-node{cursor:pointer;font-family:inherit}
+.oj-node.pick{outline:4px solid #ff5d8f;transform:translate(-50%,-50%) scale(1.25)}
+.oj-pick-card{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.96);color:#173a4d;border-radius:16px;padding:10px 14px;margin-top:12px}
+.oj-pick-card img{width:64px;height:52px;object-fit:contain}
+.oj-rewards-btn{width:100%;margin-top:12px;padding:13px;border:0;border-radius:16px;background:linear-gradient(135deg,#ffd166,#ffb703);color:#6b4a12;font-size:17px;font-weight:900;box-shadow:0 6px 0 #c47f02;cursor:pointer}
+.oj-rewards-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #c47f02}
+.oj-page .oj-hud{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+.oj-page .row-card{background:rgba(255,255,255,.96);color:#173a4d}

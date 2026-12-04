@@ -1,5 +1,5 @@
 // AquaNim service worker — app shell offline, API sempre da rede.
-const SW_VERSION = 'aquanim-v7';
+const SW_VERSION = 'aquanim-v8';
 const APP_SHELL = [
   '/',
   '/index.html',

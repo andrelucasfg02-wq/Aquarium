@@ -418,6 +418,8 @@ const UI = (() => {
     if (name === "shop" && arg) shopTab = arg;
     if (name === "journey" && arg) journeyRealm = arg;
     if (name === "journey") journeyEntrance = true;
+    $("screen-overlay").classList.toggle("oj-full", name === "journey");
+    $("screen-body").classList.toggle("oj-body", name === "journey");
     if (name === "lab" && arg) labTab = arg;
     if (name === "profile") profileUserId = arg || null;
     $("screen-title").innerHTML = TITLES[name] || esc(name);
@@ -433,6 +435,8 @@ const UI = (() => {
     $("screen-overlay").hidden = true;
     $("screen-body").innerHTML = "";
     $("screen-body").classList.remove("maze-body");
+    $("screen-overlay").classList.remove("oj-full");
+    $("screen-body").classList.remove("oj-body");
     document.querySelectorAll(".chat-screen").forEach((e) => e.classList.remove("chat-screen"));
     currentScreen = null;
     if (eggTimer) { clearInterval(eggTimer); eggTimer = null; }
@@ -1020,7 +1024,25 @@ const UI = (() => {
       OJ_DIVE_FISH.map(([id, top, size, delay, dur, dir, op]) =>
         `<span class="oj-dive-fish${dir < 0 ? " left" : ""}" style="top:${top}%;--s:${size}px;animation-delay:${delay}s;animation-duration:${dur}s;opacity:${op}"><img src="${esc(spriteURL(id, 1))}" alt=""></span>`).join("")
       }<div class="oj-dive-title">🐚<span>${t("journey.title")}</span></div></div>` : "";
-    let html = dive + `<div class="oj-event-card${enter ? " oj-enter" : ""}"><h3>🐚 ${t("journey.title")}</h3>
+    const saltIds = ["coral_garden", "jelly_abyss", "volcanic_vents", "sunken_ruins",
+      "crystal_trench", "frozen_depths", "abyssal_bloom", "ocean_nexus"];
+    const lands = realms.map((x) => ({ id: x.id, name: x.name, from: x.from, to: x.to, open: true }))
+      .concat((r.saltwater || []).map((name, i) => ({ id: saltIds[i], name, from: 51 + i * 10, to: 60 + i * 10, open: false })));
+    const landPos = [[18,15.5,29],[50,15.5,29],[82,15.5,29],[27,29.5,38],[73,29.5,38],
+      [27,44,38],[73,44,38],[27,58.5,38],[73,58.5,38],[27,73,38],[73,73,38],[27,87.5,38],[73,87.5,38]];
+    const world = `<div class="oj-world"><div class="oj-world-bg"></div><div class="oj-world-shade"></div>
+      <svg class="oj-path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${landPos.map((pt) => pt.join(",")).join(" ")}"/></svg>
+      <div class="oj-zone" style="top:6.5%">💧 Freshwater Realm</div>
+      <div class="oj-zone salt" style="top:36.8%">🌊 Saltwater Realm</div>
+      ${lands.map((x, i) => {
+        const done = level > x.to, current = x.open && level >= x.from && level <= x.to;
+        return `<button class="oj-land${x.open ? "" : " locked"}${current ? " current" : ""}${x.id === realm.id ? " selected" : ""}"
+          data-land="${esc(x.id)}" data-open="${x.open ? 1 : 0}"
+          style="left:${landPos[i][0]}%;top:${landPos[i][1]}%;width:${landPos[i][2]}%">
+          <img src="assets/journey/islands/${esc(x.id)}.png" alt="" style="animation-delay:${(i % 5) * 0.7}s">
+          <span class="oj-land-name">${done ? "✓ " : x.open ? "" : "🔒 "}${esc(x.name)}</span></button>`;
+      }).join("")}</div><div class="oj-panel">`;
+    let html = dive + world + `<div class="oj-event-card${enter ? " oj-enter" : ""}"><h3>🐚 ${t("journey.title")}</h3>
       <div class="sub">${t("journey.event")}</div>
       <div class="oj-map" style="margin-top:10px"><img class="bg" src="assets/journey/${realm.id === "pond_meadow" ? "pond-meadow" : "world-map"}.jpg" alt="">
       <img class="oj-swimmer" id="oj-swimmer" src="${esc(spriteURL(swimFish, 2))}" alt="">
@@ -1039,14 +1061,11 @@ const UI = (() => {
            <button class="oj-skip" id="oj-skip">${t("journey.skip", { gems: ev.skip_gems })}</button>`}
       <div id="oj-game" hidden></div></div>
       <div class="oj-win" id="oj-win"></div>
-      <div class="journey-map"><img src="assets/journey/world-map.jpg" alt="Ocean Journey"></div>
       <div class="journey-progress"><b>${t("journey.progress", { lvl: level, into: r.into || 0, need: r.need || 0, next: level + 1 })}</b>
       <div class="journey-bar"><div style="width:${pct}%"></div></div>
       ${next ? `<div class="sub">${t("journey.next_unlock", { lvl: next.level, name: esc(next.name) })} · ${esc(next.realm)}</div>` : ""}
       </div>
-      <div class="journey-realms">${realms.map((x) =>
-        `<button class="pill-btn${x.id === realm.id ? " active" : ""}" data-realm="${esc(x.id)}">${level > x.to ? "✓ " : ""}${esc(x.name)}<br><span>Lv ${x.from}–${x.to}</span></button>`).join("")}
-      </div>`;
+      `;
     html += `<h3>🐚 ${esc(realm.name)} <span class="tag">Lv ${realm.from}–${realm.to}</span></h3>`;
     for (const u of realm.unlocks) {
       const unlocked = u.level <= level;
@@ -1068,7 +1087,7 @@ const UI = (() => {
       ${realm.chest_claimed ? `<span class="tag">${t("journey.claimed")}</span>`
         : `<button class="pill-btn gold" data-chest="${esc(realm.id)}" ${canClaim ? "" : "disabled"}>${canClaim ? t("journey.claim") : "🔒 Lv " + realm.to}</button>`}
       </div>
-      <div class="empty">${t("journey.saltwater_soon")}</div>`;
+      <div class="empty">${t("journey.saltwater_soon")}</div></div>`;
     body.innerHTML = html;
     const swimmer = $("oj-swimmer");
     if (swimmer) {
@@ -1087,7 +1106,12 @@ const UI = (() => {
       if (r2.ok) ojShowUnlock(r2.unlock, r2.coins);
       else { AudioFX.error(); toast(r2.error || ""); skipBtn.disabled = false; }
     };
-    body.querySelectorAll("[data-realm]").forEach((b) => b.onclick = () => { journeyRealm = b.dataset.realm; renderJourney(); });
+    body.querySelectorAll("[data-land]").forEach((b) => b.onclick = () => {
+      if (!Number(b.dataset.open)) { toast(t("journey.saltwater_soon")); return; }
+      journeyRealm = b.dataset.land; renderJourney();
+      const panel = body.querySelector(".oj-panel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth" });
+    });
     body.querySelectorAll("[data-goshop]").forEach((el) => el.onclick = () => open("shop", el.dataset.goshop === "fish" ? "fish" : "decor"));
     body.querySelectorAll("[data-chest]").forEach((b) => b.onclick = async () => {
       b.disabled = true;

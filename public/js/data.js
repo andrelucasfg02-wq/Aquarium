@@ -6,20 +6,20 @@ const TANK_V = 5;
 
 const DATA = {
   TANKS: {
-    small:  { file: "assets/ui/main-bg.jpg?v=1",  w: 900, h: 1600, price: 0,     capacity: 12, decorSlots: 10, fishScale: 1, fit: "cover" },
-    medium: { file: "assets/ui/main-bg.jpg?v=1",  w: 900, h: 1600, price: 5000,  capacity: 22, decorSlots: 20, fishScale: .7 },
-    large:  { file: "assets/ui/main-bg.jpg?v=1",   w: 900, h: 1600, price: 10000, capacity: 35, decorSlots: 30, fishScale: .5 },
-    xl:     { file: "assets/ui/main-bg.jpg?v=1",      w: 900, h: 1600, price: 20000, capacity: 50, decorSlots: 40, fishScale: .4 },
-    nursery: { file: "assets/ui/main-bg.jpg?v=1", w: 900, h: 1600, price: 2500, capacity: 15, decorSlots: 12, fishScale: 1 },
+    small:  { file: "assets/tanks/tank_small.jpg?v=" + TANK_V,  w: 1125, h: 1688, price: 0,     capacity: 12, decorSlots: 10, fishScale: 1, fit: "cover", zoom: 1.0 },
+    medium: { file: "assets/tanks/tank_medium.jpg?v=" + TANK_V,  w: 1125, h: 1688, price: 5000,  capacity: 22, decorSlots: 20, fishScale: .7 },
+    large:  { file: "assets/tanks/tank_large.jpg?v=" + TANK_V,   w: 1125, h: 1688, price: 10000, capacity: 35, decorSlots: 30, fishScale: .5 },
+    xl:     { file: "assets/tanks/tank_xl.jpg?v=" + TANK_V,      w: 1125, h: 1688, price: 20000, capacity: 50, decorSlots: 40, fishScale: .4 },
+    nursery: { file: "assets/tanks/tank_nursery.jpg?v=" + TANK_V, w: 1125, h: 1688, price: 2500, capacity: 15, decorSlots: 12, fishScale: 1 },
   },
   // measured glass rectangles, fractions of artwork (per API_CONTRACT.md §Glass)
   // small: two-layer composite (tank_small_bg.jpg + tank_small_fg.png via build_small_tank.py)
   GLASS: {
-    small:  { left: .04, right: .96, top: .15, bottom: .86 },
-    medium: { left: .04, right: .96, top: .15, bottom: .86 },
-    large:  { left: .04, right: .96, top: .15, bottom: .86 },
-    xl:     { left: .04, right: .96, top: .15, bottom: .86 },
-    nursery: { left: .04, right: .96, top: .15, bottom: .86 },
+    small:  { left: .189, right: .810, top: .585, bottom: .762 },
+    medium: { left: .134, right: .865, top: .461, bottom: .737 },
+    large:  { left: .046, right: .954, top: .487, bottom: .741 },
+    xl:     { left: .046, right: .954, top: .402, bottom: .730 },
+    nursery: { left: .226, right: .773, top: .553, bottom: .745 },
   },
   // species → {group, name, folder sprite path builder, price fallback, base size in artwork px}
   SPECIES: {

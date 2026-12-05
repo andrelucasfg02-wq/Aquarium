@@ -1329,3 +1329,8 @@ button.oj-node{cursor:pointer;font-family:inherit}
     url(../assets/ui/main-bar.png) center/100% 100% no-repeat,
     linear-gradient(180deg,#2ec5f7 0%,#0d94dd 38%,#065fb4 78%,#044a96 100%);
 }
+
+/* main screen: no bar, just bubble icons */
+#bottom-nav{background:none;box-shadow:none;border-top:0;padding-top:2px}
+#bottom-nav .nav-ico{width:58px;height:58px}
+#bottom-nav .nav-lbl{background:rgba(3,44,94,.45);border-radius:999px;padding:1px 7px;text-shadow:0 1px 2px rgba(0,20,50,.8)}

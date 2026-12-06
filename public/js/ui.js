@@ -1036,8 +1036,6 @@ const UI = (() => {
         [27,44,38],[73,44,38],[27,58.5,38],[73,58.5,38],[27,73,38],[73,73,38],[27,87.5,38],[73,87.5,38]];
       body.innerHTML = dive + `<div class="oj-world"><div class="oj-world-bg"></div><div class="oj-world-shade"></div>
         <svg class="oj-path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${landPos.map((pt) => pt.join(",")).join(" ")}"/></svg>
-        <div class="oj-zone" style="top:6.5%">💧 Freshwater Realm</div>
-        <div class="oj-zone salt" style="top:36.8%">🌊 Saltwater Realm</div>
         ${lands.map((x, i) => {
           const done = level > x.to, current = x.open && level >= x.from && level <= x.to;
           return `<button class="oj-land${x.open ? "" : " locked"}${current ? " current" : ""}"

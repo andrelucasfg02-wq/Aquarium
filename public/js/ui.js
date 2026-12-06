@@ -1098,7 +1098,6 @@ const UI = (() => {
     const pickIdx = ojPick - realm.from;
     body.innerHTML = pageBg + `<div class="oj-page oj-island-page">
       <button class="oj-back" id="oj-back">‹ ${t("journey.title")}</button>
-      <img class="oj-island-art" src="assets/journey/islands/${esc(realm.id)}.png" alt="">
       <h3 class="oj-page-title">🏝️ ${esc(realm.name)}</h3>
       <div class="oj-fishrow oj-featured">${featured.map((u) =>
         `<div class="oj-slot${u.level <= level ? "" : " locked"}"><img src="${esc(spriteURL(u.id, 1))}" alt=""></div>`).join("")}

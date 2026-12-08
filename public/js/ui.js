@@ -936,20 +936,20 @@ const UI = (() => {
     // moves mostly 15-35 (multiples of 5), tighter on later islands.
     const colors = (isl === 0 && p === 0) ? 4 : isl >= 2 ? 6 : 5;
     const moveTable = [10, 20, 25, 20, 25, 25, 0, 25, 30, 30];
-    const moves = Math.max(15, moveTable[p] - (isl >= 3 ? 5 : 0));
+    const moves = Math.max(15, moveTable[p] - (isl >= 4 ? 5 : 0));
     const time = type === "timed" ? (isl >= 3 ? 45 : 60) : 0; // their timed levels: 15-90s
     const diff = p === 9 ? (isl >= 2 ? "nightmare" : "superhard")
       : p === 7 || p === 5 ? "hard" : p >= 2 ? "medium" : "easy";
     const info = { type, colors, moves, time, diff, isl, p, orders: [], jelly: 0, pearls: 0, specials: 0 };
-    if (type === "order") info.orders = [{ t: node % colors, n: 14 + isl * 3 },
-                                         { t: (node + 2) % colors, n: 9 + isl * 2 }];
-    if (type === "jelly") info.jelly = 12 + isl * 4 + (p === 5 ? 6 : 0);
+    if (type === "order") info.orders = [{ t: node % colors, n: 12 + isl * 2 },
+                                         { t: (node + 2) % colors, n: 8 + isl }];
+    if (type === "jelly") info.jelly = 10 + isl * 2 + (p === 5 ? 4 : 0);
     if (type === "pearl") info.pearls = p === 8 ? 2 : 1;
-    if (type === "mixed") { info.jelly = 12 + isl * 3; info.orders = [{ t: (node + 1) % colors, n: 14 + isl * 3 }]; }
-    if (type === "boss") { info.jelly = 16 + isl * 3; info.pearls = 1; }
+    if (type === "mixed") { info.jelly = 10 + isl * 2; info.orders = [{ t: (node + 1) % colors, n: 12 + isl * 2 }]; }
+    if (type === "boss") { info.jelly = 14 + isl * 2; info.pearls = 1; }
     // Their star targets: 1 star grows level by level into the tens of
     // thousands; jelly/order/ingredient levels carry higher targets.
-    let star1 = 500 + node * 400;
+    let star1 = type === "timed" ? 2000 + isl * 500 : 500 + node * 400;
     star1 += info.jelly * 800 + info.pearls * 2000 +
       info.orders.reduce((a, o) => a + o.n, 0) * 150;
     star1 = Math.round(star1 / 100) * 100;

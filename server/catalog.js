@@ -460,11 +460,11 @@ function journeyTarget(node) {
   const isl = Math.floor((node - 1) / 10), p = (node - 1) % 10;
   const types = ['score','order','jelly','order','pearl','jelly','timed','mixed','pearl','boss'];
   const type = types[p];
-  let target = 500 + node * 400;
-  if (type === 'jelly') target += (12 + isl * 4 + (p === 5 ? 6 : 0)) * 800;
-  if (type === 'mixed') target += (12 + isl * 3) * 800 + (14 + isl * 3) * 150;
-  if (type === 'boss') target += (16 + isl * 3) * 800 + 2000;
-  if (type === 'order') target += ((14 + isl * 3) + (9 + isl * 2)) * 150;
+  let target = type === 'timed' ? 2000 + isl * 500 : 500 + node * 400;
+  if (type === 'jelly') target += (10 + isl * 2 + (p === 5 ? 4 : 0)) * 800;
+  if (type === 'mixed') target += (10 + isl * 2) * 800 + (12 + isl * 2) * 150;
+  if (type === 'boss') target += (14 + isl * 2) * 800 + 2000;
+  if (type === 'order') target += ((12 + isl * 2) + (8 + isl)) * 150;
   if (type === 'pearl') target += (p === 8 ? 2 : 1) * 2000;
   return Math.round(target / 100) * 100;
 }

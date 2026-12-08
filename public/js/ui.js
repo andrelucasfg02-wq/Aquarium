@@ -909,12 +909,12 @@ const UI = (() => {
     ["autumn_fish", 28, 46, .6, 1.25, 1, .6],
   ];
   let oj = null;
-  function ojShowUnlock(unlock, coins) {
+  function ojShowUnlock(unlock, coins, stars) {
     const ov = $("oj-win");
     if (!ov || !unlock) return;
     const img = unlock.kind === "fish" ? spriteURL(unlock.id, 1) : (unlock.file || "");
     ov.innerHTML = `<div class="card"><img src="${esc(img)}" alt="">
-      <h2>${t("journey.unlocked")}</h2><p>${esc(unlock.name)} · Lv ${unlock.level}</p>
+      <div class="oj-win-stars">${"★".repeat(stars || 1)}${"☆".repeat(3 - (stars || 1))}</div><h2>${t("journey.unlocked")}</h2><p>${esc(unlock.name)} · Lv ${unlock.level}</p>
       <p>${CUR_GOLD} +${fmtCoins(coins || 0)}</p>
       <button class="oj-play" id="oj-continue" style="width:auto;padding:13px 34px">${t("journey.continue")}</button></div>`;
     ov.classList.add("show");
@@ -924,79 +924,266 @@ const UI = (() => {
       await App.refresh(); renderJourney();
     };
   }
+  /* Level design, Candy-Crush style: each island rotates objective types
+     (score / order / jelly-bubbles / pearl ingredient / mixed), like their
+     episodes. Difficulty grows with island: more colours, fewer moves. */
+  function ojLevelInfo(node) {
+    const isl = Math.floor((node - 1) / 10), p = (node - 1) % 10;
+    const types = ["score", "order", "jelly", "order", "pearl",
+                   "jelly", "timed", "mixed", "pearl", "boss"];
+    const type = types[p];
+    // Their difficulty curve: 4 colours at the very start, then 5, then 6;
+    // moves mostly 15-35 (multiples of 5), tighter on later islands.
+    const colors = (isl === 0 && p === 0) ? 4 : isl >= 2 ? 6 : 5;
+    const moveTable = [10, 20, 25, 20, 25, 25, 0, 25, 30, 30];
+    const moves = Math.max(15, moveTable[p] - (isl >= 3 ? 5 : 0));
+    const time = type === "timed" ? (isl >= 3 ? 45 : 60) : 0; // their timed levels: 15-90s
+    const diff = p === 9 ? (isl >= 2 ? "nightmare" : "superhard")
+      : p === 7 || p === 5 ? "hard" : p >= 2 ? "medium" : "easy";
+    const info = { type, colors, moves, time, diff, isl, p, orders: [], jelly: 0, pearls: 0, specials: 0 };
+    if (type === "order") info.orders = [{ t: node % colors, n: 14 + isl * 3 },
+                                         { t: (node + 2) % colors, n: 9 + isl * 2 }];
+    if (type === "jelly") info.jelly = 12 + isl * 4 + (p === 5 ? 6 : 0);
+    if (type === "pearl") info.pearls = p === 8 ? 2 : 1;
+    if (type === "mixed") { info.jelly = 12 + isl * 3; info.orders = [{ t: (node + 1) % colors, n: 14 + isl * 3 }]; }
+    if (type === "boss") { info.jelly = 16 + isl * 3; info.pearls = 1; }
+    // Their star targets: 1 star grows level by level into the tens of
+    // thousands; jelly/order/ingredient levels carry higher targets.
+    let star1 = 500 + node * 400;
+    star1 += info.jelly * 800 + info.pearls * 2000 +
+      info.orders.reduce((a, o) => a + o.n, 0) * 150;
+    star1 = Math.round(star1 / 100) * 100;
+    info.stars = [star1, Math.round(star1 * 1.6 / 100) * 100, Math.round(star1 * 2.4 / 100) * 100];
+    return info;
+  }
+  function ojObjectiveText(info) {
+    const parts = [];
+    if (info.type === "score") parts.push(t("journey.obj_score"));
+    if (info.type === "timed") parts.push(`⏱️ ${t("journey.obj_timed", { n: info.time })}`);
+    info.orders.forEach((o) => parts.push(`${OJ_TOK[o.t]} ×${o.n}`));
+    if (info.jelly) parts.push(`🫧 ${t("journey.obj_jelly", { n: info.jelly })}`);
+    if (info.pearls) parts.push(`🦪 ${t("journey.obj_pearl", { n: info.pearls })}`);
+    if (info.specials) parts.push(`🌊 ${t("journey.obj_special", { n: info.specials })}`);
+    return parts.join(" · ");
+  }
   function ojStart(ev) {
-    const N = 8, rnd = () => Math.floor(Math.random() * 6);
-    oj = { N, g: [], sel: null, score: 0, moves: ev.moves, target: ev.target, busy: false, over: false };
+    const N = 8, info = ojLevelInfo(ev.node);
+    const rnd = () => Math.floor(Math.random() * info.colors);
+    oj = { N, g: [], jelly: [], sel: null, score: 0, moves: info.moves, target: info.stars[0], timeLeft: info.time,
+           busy: false, over: false, info, node: ev.node,
+           orders: info.orders.map((o) => ({ ...o, left: o.n })),
+           jellyLeft: 0, pearlsLeft: info.pearls, pearlsOnBoard: 0, specialsLeft: info.specials };
+    const cell = (ty) => ({ t: ty, sp: null });
     const newType = (r, c) => {
       let ty;
-      do { ty = rnd(); } while ((c > 1 && oj.g[r][c - 1] === ty && oj.g[r][c - 2] === ty) ||
-                                (r > 1 && oj.g[r - 1][c] === ty && oj.g[r - 2][c] === ty));
+      do { ty = rnd(); } while ((c > 1 && oj.g[r][c - 1].t === ty && oj.g[r][c - 2].t === ty) ||
+                                (r > 1 && oj.g[r - 1][c].t === ty && oj.g[r - 2][c].t === ty));
       return ty;
     };
-    for (let r = 0; r < N; r++) { oj.g[r] = []; for (let c = 0; c < N; c++) oj.g[r][c] = newType(r, c); }
+    for (let r = 0; r < N; r++) { oj.g[r] = []; oj.jelly[r] = new Array(N).fill(0);
+      for (let c = 0; c < N; c++) oj.g[r][c] = cell(newType(r, c)); }
+    if (info.jelly) { // bubble-jelly patches, double layer on later levels
+      let placed = 0, guard = 0;
+      while (placed < info.jelly && guard++ < 500) {
+        const r = 2 + Math.floor(Math.random() * 6), c = Math.floor(Math.random() * N);
+        if (!oj.jelly[r][c]) { oj.jelly[r][c] = (info.p >= 5 && placed % 3 === 0) ? 2 : 1; placed++; }
+      }
+      oj.jellyLeft = oj.jelly.flat().reduce((a, b) => a + b, 0);
+    }
+    const spawnPearl = () => {
+      if (oj.pearlsLeft <= 0 || oj.pearlsOnBoard >= oj.pearlsLeft) return;
+      const c = Math.floor(Math.random() * N);
+      oj.g[0][c] = { t: 8, sp: null }; oj.pearlsOnBoard++;
+    };
+    spawnPearl();
     const wrap = $("oj-game");
     wrap.hidden = false;
-    wrap.innerHTML = `<div class="oj-hud"><span>⭐ <span id="oj-score">0</span>/${ev.target}</span>
-      <span>👆 <span id="oj-moves">${ev.moves}</span> ${t("journey.moves", { n: "" })}</span></div>
-      <div class="oj-board" id="oj-board"></div>`;
+    wrap.innerHTML = `<div class="oj-goal">🎯 ${ojObjectiveText(info)} · ${t("journey.diff_" + info.diff)}</div>
+      <div class="oj-hud"><span class="oj-stars" id="oj-stars">☆☆☆</span>
+      <span>⭐ <span id="oj-score">0</span>/${info.stars[0].toLocaleString()}</span>
+      ${info.time ? `<span>⏱️ <span id="oj-moves">${info.time}</span>s</span>` : `<span>👆 <span id="oj-moves">${info.moves}</span></span>`}</div>
+      <div class="oj-objs" id="oj-objs"></div>
+      <div class="oj-board" id="oj-board"></div>
+      <div class="oj-tip">${t("journey.tip_special")}</div>`;
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
-    const matches = () => {
-      const m = new Set();
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        const ty = oj.g[r][c]; if (ty < 0) continue;
-        if (c < N - 2 && oj.g[r][c + 1] === ty && oj.g[r][c + 2] === ty) [0, 1, 2].forEach((k) => m.add(r + "," + (c + k)));
-        if (r < N - 2 && oj.g[r + 1][c] === ty && oj.g[r + 2][c] === ty) [0, 1, 2].forEach((k) => m.add((r + k) + "," + c));
-      }
-      return m;
+    const key = (r, c) => r + "," + c;
+    const runs = () => { // all horizontal/vertical runs of 3+
+      const out = [];
+      for (let r = 0; r < N; r++) { let c = 0;
+        while (c < N) { const ty = oj.g[r][c].t; let e = c;
+          while (e + 1 < N && oj.g[r][e + 1].t === ty) e++;
+          if (ty >= 0 && ty < 6 && e - c >= 2) out.push({ dir: "h", cells: Array.from({length: e - c + 1}, (_, k) => [r, c + k]) });
+          c = e + 1; } }
+      for (let c = 0; c < N; c++) { let r = 0;
+        while (r < N) { const ty = oj.g[r][c].t; let e = r;
+          while (e + 1 < N && oj.g[e + 1][c].t === ty) e++;
+          if (ty >= 0 && ty < 6 && e - r >= 2) out.push({ dir: "v", cells: Array.from({length: e - r + 1}, (_, k) => [r + k, c]) });
+          r = e + 1; } }
+      return out;
     };
+    const objectivesDone = () =>
+      oj.orders.every((o) => o.left <= 0) && oj.jellyLeft <= 0 &&
+      oj.pearlsLeft <= 0 && oj.specialsLeft <= 0 &&
+      ((info.type !== "score" && info.type !== "timed") || oj.score >= oj.target);
     const draw = (pop) => {
       pop = pop || new Set();
       const board = $("oj-board"); if (!board) return;
       board.innerHTML = "";
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        const d = document.createElement("div");
-        d.className = "oj-cell oj-t" + oj.g[r][c] + (pop.has(r + "," + c) ? " pop" : "") +
-          (oj.sel && oj.sel[0] === r && oj.sel[1] === c ? " sel" : "");
-        d.textContent = OJ_TOK[oj.g[r][c]];
+        const cl = oj.g[r][c], d = document.createElement("div");
+        d.className = "oj-cell oj-t" + cl.t + (pop.has(key(r, c)) ? " pop" : "") +
+          (oj.sel && oj.sel[0] === r && oj.sel[1] === c ? " sel" : "") +
+          (oj.jelly[r][c] ? " jelly" + oj.jelly[r][c] : "") +
+          (cl.sp ? " sp-" + cl.sp : "");
+        d.textContent = cl.t === 8 ? "🦪" : cl.sp === "bomb" ? "🌈" : OJ_TOK[cl.t];
         d.onclick = () => tap(r, c);
         board.appendChild(d);
       }
-      const sc = $("oj-score"), mv = $("oj-moves");
+      const sc = $("oj-score"), mv = $("oj-moves"), st = $("oj-stars"), ob = $("oj-objs");
       if (sc) sc.textContent = oj.score;
-      if (mv) mv.textContent = oj.moves;
+      if (mv) mv.textContent = info.time ? Math.max(0, oj.timeLeft) : oj.moves;
+      if (st) { const n = oj.score >= info.stars[2] ? 3 : oj.score >= info.stars[1] ? 2 : oj.score >= info.stars[0] ? 1 : 0;
+        st.textContent = "★★★".slice(0, n) + "☆☆☆".slice(0, 3 - n); st.classList.toggle("lit", n > 0); }
+      if (ob) ob.innerHTML =
+        oj.orders.map((o) => `<span class="oj-obj${o.left <= 0 ? " done" : ""}">${OJ_TOK[o.t]} ${Math.max(0, o.left)}</span>`).join("") +
+        (info.jelly ? `<span class="oj-obj${oj.jellyLeft <= 0 ? " done" : ""}">🫧 ${oj.jellyLeft}</span>` : "") +
+        (info.pearls ? `<span class="oj-obj${oj.pearlsLeft <= 0 ? " done" : ""}">🦪 ${oj.pearlsLeft}</span>` : "") +
+        (info.specials ? `<span class="oj-obj${oj.specialsLeft <= 0 ? " done" : ""}">🌊 ${oj.specialsLeft}</span>` : "");
     };
-    const resolve = async () => {
-      let m = matches();
-      while (m.size) {
-        draw(m); AudioFX.pop && AudioFX.pop(); await wait(240);
-        oj.score += m.size * 20;
-        m.forEach((k) => { const [r, c] = k.split(",").map(Number); oj.g[r][c] = -1; });
-        for (let c = 0; c < N; c++) {
-          let w = N - 1;
-          for (let r = N - 1; r >= 0; r--) if (oj.g[r][c] >= 0) oj.g[w--][c] = oj.g[r][c];
-          while (w >= 0) oj.g[w--][c] = rnd();
+    /* Clear a set of cells, chain-activating specials inside it. */
+    const clearCells = (set, cascade) => {
+      const queue = [...set], seen = new Set();
+      while (queue.length) {
+        const k = queue.pop();
+        if (seen.has(k)) continue; seen.add(k);
+        const [r, c] = k.split(",").map(Number), cl = oj.g[r][c];
+        if (!cl || cl.t < 0) continue;
+        if (cl.sp === "h") for (let i = 0; i < N; i++) queue.push(key(r, i));
+        if (cl.sp === "v") for (let i = 0; i < N; i++) queue.push(key(i, c));
+        if (cl.sp === "w") for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++)
+          if (r + dr >= 0 && r + dr < N && c + dc >= 0 && c + dc < N) queue.push(key(r + dr, c + dc));
+        if (cl.sp === "bomb") { const ty = rnd();
+          for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (oj.g[i][j].t === ty) queue.push(key(i, j)); }
+      }
+      return seen;
+    };
+    const applyClear = async (set, cascade) => {
+      const full = clearCells(set);
+      draw(full); if (AudioFX.pop) AudioFX.pop(); await wait(260);
+      full.forEach((k) => {
+        const [r, c] = k.split(",").map(Number), cl = oj.g[r][c];
+        if (cl.t >= 0 && cl.t < 6) {
+          oj.score += 20 * cascade;
+          oj.orders.forEach((o) => { if (o.t === cl.t && o.left > 0) o.left--; });
         }
-        draw(); await wait(220); m = matches();
+        if (oj.jelly[r][c] > 0) { oj.jelly[r][c]--; oj.jellyLeft--; oj.score += 1000; }
+        oj.g[r][c] = cell(-1);
+      });
+      gravity(); draw(); await wait(230);
+    };
+    const gravity = () => {
+      for (let c = 0; c < N; c++) {
+        let w = N - 1;
+        for (let r = N - 1; r >= 0; r--) if (oj.g[r][c].t >= 0) { oj.g[w][c] = oj.g[r][c]; if (w !== r) oj.g[r][c] = cell(-1); w--; }
+        while (w >= 0) oj.g[w--][c] = cell(rnd());
       }
-      if (!oj.over && oj.score >= oj.target) {
-        oj.over = true;
-        const r = await Api.journeyWin(oj.score);
-        if (r.ok) ojShowUnlock(r.unlock, r.coins);
-        else { toast(r.error || ""); await App.refresh(); renderJourney(); }
+      // pearls reaching the bottom are delivered
+      for (let c = 0; c < N; c++) if (oj.g[N - 1][c].t === 8) {
+        oj.g[N - 1][c] = cell(rnd()); oj.pearlsLeft--; oj.pearlsOnBoard--; oj.score += 300;
+        toast(t("journey.pearl_got"));
       }
+      spawnPearl();
+    };
+    const resolve = async (swapCells) => {
+      let cascade = 1, rs = runs();
+      while (rs.length) {
+        const set = new Set(); rs.forEach((run) => run.cells.forEach(([r, c]) => set.add(key(r, c))));
+        // special creation: 5 in line = rainbow bomb, L/T = wrapped, 4 = striped wave
+        let made = null;
+        const inBoth = [...set].filter((k) => rs.filter((run) => run.cells.some(([r, c]) => key(r, c) === k)).length > 1);
+        const pickCell = (run) => (swapCells || []).find(([r, c]) => run.cells.some(([a, b]) => a === r && b === c)) || run.cells[Math.floor(run.cells.length / 2)];
+        const five = rs.find((run) => run.cells.length >= 5);
+        const four = rs.find((run) => run.cells.length === 4);
+        if (five) { const [r, c] = pickCell(five); made = { r, c, sp: "bomb", t: 9 }; }
+        else if (inBoth.length) { const [r, c] = inBoth[0].split(",").map(Number); made = { r, c, sp: "w", t: oj.g[r][c].t }; }
+        else if (four) { const [r, c] = pickCell(four); made = { r, c, sp: four.dir === "h" ? "v" : "h", t: oj.g[r][c].t }; }
+        if (made) { set.delete(key(made.r, made.c)); oj.score += made.sp === "bomb" || made.sp === "w" ? 200 : 120; }
+        await applyClear(set, cascade);
+        if (made && oj.g[made.r][made.c].t >= 0) { oj.g[made.r][made.c] = { t: made.t, sp: made.sp }; draw(); await wait(160); }
+        cascade++; if (info.time && cascade >= 4 && oj.timeLeft > 0) { oj.timeLeft = Math.min(info.time, oj.timeLeft + 5); toast("+5s ⏱️"); } swapCells = null; rs = runs();
+      }
+      if (oj.over) return;
+      if (objectivesDone()) { oj.over = true; await sugarCrush(); }
+      else if (!info.time && oj.moves <= 0) { oj.over = true; showFail(); }
+    };
+    const sugarCrush = async () => { // leftover moves become bonus waves, like Sugar Crush
+      if (oj.score < info.stars[0]) oj.score = info.stars[0]; // their rule: finishing the goal guarantees 1 star
+      while (oj.moves > 0) {
+        oj.moves--; oj.score += 3000;
+        const r = Math.floor(Math.random() * N);
+        await applyClear(new Set(Array.from({length: N}, (_, c) => key(r, c))), 1);
+        draw();
+      }
+      const stars = oj.score >= info.stars[2] ? 3 : oj.score >= info.stars[1] ? 2 : 1;
+      const r = await Api.journeyWin(oj.score);
+      if (r.ok) ojShowUnlock(r.unlock, r.coins, stars);
+      else { toast(r.error || ""); await App.refresh(); renderJourney(); }
+    };
+    const showFail = () => {
+      const ov = $("oj-win"); if (!ov) return;
+      ov.innerHTML = `<div class="card"><h2>🌊 ${t("journey.failed")}</h2>
+        <p>${ojObjectiveText(info)}</p>
+        <button class="oj-play" id="oj-retry" style="width:auto;padding:13px 34px">${t("journey.retry")}</button></div>`;
+      ov.classList.add("show");
+      $("oj-retry").onclick = () => { ov.classList.remove("show"); ojStart(ev); };
+    };
+    const combo = async (a, b) => { // two specials swapped together
+      const A = oj.g[a[0]][a[1]], B = oj.g[b[0]][b[1]], set = new Set([key(...a), key(...b)]);
+      const addRow = (r) => { for (let c = 0; c < N; c++) set.add(key(r, c)); };
+      const addCol = (c) => { for (let r = 0; r < N; r++) set.add(key(r, c)); };
+      if (A.sp === "bomb" && B.sp === "bomb") { for (let r = 0; r < N; r++) addRow(r); }
+      else if (A.sp === "bomb" || B.sp === "bomb") {
+        const other = A.sp === "bomb" ? B : A;
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+          if (oj.g[r][c].t === other.t) { set.add(key(r, c)); if (other.sp === "h" || other.sp === "v") { addRow(r); addCol(c); } }
+      } else if ((A.sp === "h" || A.sp === "v") && (B.sp === "h" || B.sp === "v")) { addRow(b[0]); addCol(b[1]); }
+      else if (A.sp === "w" && B.sp === "w") {
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++)
+          if (b[0] + dr >= 0 && b[0] + dr < N && b[1] + dc >= 0 && b[1] + dc < N) set.add(key(b[0] + dr, b[1] + dc));
+      } else { // striped + wrapped: giant wave, 3 rows + 3 columns
+        [-1, 0, 1].forEach((d) => { if (b[0] + d >= 0 && b[0] + d < N) addRow(b[0] + d);
+                                    if (b[1] + d >= 0 && b[1] + d < N) addCol(b[1] + d); });
+      }
+      if (!info.time) oj.moves--;
+      await applyClear(set, 1);
+      await resolve(null);
     };
     const tap = async (r, c) => {
-      if (!oj || oj.busy || oj.over || oj.moves <= 0) return;
+      if (!oj || oj.busy || oj.over || (!info.time && oj.moves <= 0)) return;
       if (!oj.sel) { oj.sel = [r, c]; draw(); return; }
       const [r2, c2] = oj.sel; oj.sel = null;
       if (Math.abs(r - r2) + Math.abs(c - c2) !== 1) { oj.sel = [r, c]; draw(); return; }
       oj.busy = true;
-      [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); await wait(200);
-      if (!matches().size) { [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); }
-      else { oj.moves--; await resolve(); }
+      const A = oj.g[r2][c2], B = oj.g[r][c];
+      if (A.sp && B.sp) { await combo([r2, c2], [r, c]); oj.busy = false; return; }
+      if (A.sp === "bomb" || B.sp === "bomb") { await combo([r2, c2], [r, c]); oj.busy = false; return; }
+      [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); await wait(190);
+      if (!runs().length) { [oj.g[r][c], oj.g[r2][c2]] = [oj.g[r2][c2], oj.g[r][c]]; draw(); }
+      else { if (!info.time) oj.moves--; await resolve([[r, c], [r2, c2]]); }
       oj.busy = false;
     };
     draw();
+    if (info.time) {
+      const tick = setInterval(() => {
+        if (!oj || oj.over || !$("oj-board")) { clearInterval(tick); return; }
+        oj.timeLeft--; draw();
+        if (oj.timeLeft <= 0 && !oj.busy) {
+          clearInterval(tick);
+          if (objectivesDone()) { oj.over = true; sugarCrush(); }
+          else { oj.over = true; showFail(); }
+        }
+      }, 1000);
+    }
     wrap.scrollIntoView({ behavior: "smooth" });
   }
   async function renderJourney() {
@@ -1127,7 +1314,7 @@ const UI = (() => {
       const icon = u.kind === "fish" ? spriteURL(u.id, 1) : (u.file || "");
       $("oj-pick-card").innerHTML = `<img src="${esc(icon)}" alt="">
         <div><b>Lv ${u.level} — ${esc(u.name)}</b>
-        <div class="sub">${u.level <= level ? "✓" : u.level === level + 1 ? t("journey.next_unlock", { lvl: u.level, name: esc(u.name) }) : "🔒 " + t("journey.unlocks_at", { lvl: u.level, realm: esc(realm.name) })}</div></div>`;
+        <div class="sub">🎯 ${ojObjectiveText(ojLevelInfo(u.level))}</div><div class="sub">${u.level <= level ? "✓" : u.level === level + 1 ? t("journey.next_unlock", { lvl: u.level, name: esc(u.name) }) : "🔒 " + t("journey.unlocks_at", { lvl: u.level, realm: esc(realm.name) })}</div></div>`;
       const playBtn = $("oj-play");
       const playable = !ev.done && ojPick === ev.node;
       playBtn.textContent = ev.done ? t("journey.complete") : t("journey.play_node", { n: ojPick });

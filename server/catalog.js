@@ -455,7 +455,19 @@ function effectiveLevel(wallet) {
 // stay as they are. Skipping a node costs gems (Cat's 50-100 range).
 const JOURNEY_SKIP_GEMS = 75;
 const JOURNEY_MOVES = 18;
-function journeyTarget(node) { return 400 + node * 20; }
+function journeyTarget(node) {
+  // Candy-Crush-style 1-star score target (mirrored in client ojLevelInfo)
+  const isl = Math.floor((node - 1) / 10), p = (node - 1) % 10;
+  const types = ['score','order','jelly','order','pearl','jelly','timed','mixed','pearl','boss'];
+  const type = types[p];
+  let target = 500 + node * 400;
+  if (type === 'jelly') target += (12 + isl * 4 + (p === 5 ? 6 : 0)) * 800;
+  if (type === 'mixed') target += (12 + isl * 3) * 800 + (14 + isl * 3) * 150;
+  if (type === 'boss') target += (16 + isl * 3) * 800 + 2000;
+  if (type === 'order') target += ((14 + isl * 3) + (9 + isl * 2)) * 150;
+  if (type === 'pearl') target += (p === 8 ? 2 : 1) * 2000;
+  return Math.round(target / 100) * 100;
+}
 function journeyUnlock(node) {
   for (const realm of JOURNEY_REALMS)
     for (const [level, kind, id] of realm.unlocks)

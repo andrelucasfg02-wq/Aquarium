@@ -1334,3 +1334,20 @@ button.oj-node{cursor:pointer;font-family:inherit}
 #bottom-nav{background:none;box-shadow:none;border-top:0;padding-top:2px}
 #bottom-nav .nav-ico{width:58px;height:58px}
 #bottom-nav .nav-lbl{background:rgba(3,44,94,.45);border-radius:999px;padding:1px 7px;text-shadow:0 1px 2px rgba(0,20,50,.8)}
+
+/* Ocean Journey Candy-Crush style: objectives, jelly bubbles, specials, stars */
+.oj-goal{text-align:center;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7);margin-top:6px}
+.oj-objs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:2px 0 8px}
+.oj-obj{background:rgba(255,255,255,.95);color:#173a4d;font-weight:900;border-radius:999px;padding:4px 12px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.oj-obj.done{background:#b8f5c8;text-decoration:line-through}
+.oj-stars{letter-spacing:2px;color:rgba(255,255,255,.55)}
+.oj-stars.lit{color:#ffd166;text-shadow:0 0 10px rgba(255,209,102,.9)}
+.oj-tip{text-align:center;color:rgba(255,255,255,.85);font-size:13px;font-weight:700;margin-top:8px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.oj-cell.jelly1{box-shadow:inset 0 0 0 4px rgba(140,220,255,.95),inset 0 -4px 0 rgba(0,0,0,.15),0 3px 6px rgba(0,0,0,.25)}
+.oj-cell.jelly2{box-shadow:inset 0 0 0 7px rgba(90,180,255,.95),inset 0 -4px 0 rgba(0,0,0,.15),0 3px 6px rgba(0,0,0,.25)}
+.oj-cell.sp-h{background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.85) 0 4px,transparent 4px 11px)}
+.oj-cell.sp-v{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.85) 0 4px,transparent 4px 11px)}
+.oj-cell.sp-w{outline:4px solid #fff;outline-offset:-7px}
+.oj-cell.sp-bomb{background:radial-gradient(circle at 35% 30%,#fff,#ff8ac2 35%,#7b5cff 70%,#173a4d)}
+.oj-cell.oj-t8{background:radial-gradient(circle at 40% 35%,#fff,#ffe3f1 55%,#f5b8d0)}
+.oj-win-stars{font-size:42px;color:#ffb703;letter-spacing:6px;text-shadow:0 3px 12px rgba(255,183,3,.6)}

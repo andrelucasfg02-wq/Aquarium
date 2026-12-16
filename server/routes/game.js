@@ -13,7 +13,7 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 // ends_at: null = end date not announced yet (fish stay locked).
 const EVENT_META = {
   autumn1: { goal: 300000, fish: 'autumn_fish', ends_at: null },
-  // Stardust Christmas: Dec 15, 2026 – Jan 6, 2027 (ends Jan 7 00:00 UTC).
+  // Starlight Festival: Dec 15, 2026 – Jan 6, 2027 (ends Jan 7 00:00 UTC).
   christmas1: { goal: 300000, fish: 'stardust_veilfish', ends_at: 1799280000 },
 };
 // Per-level rewards (level = 0-based index, displayed as level+1).
@@ -21,9 +21,11 @@ const EVENT_META = {
 // Level 10 (index 9) also grants the event fish via /event/claim.
 const EVENT_LEVEL_REWARDS = {
   christmas1: [
-    { coins: 500 }, { coins: 750 }, { coins: 1000 }, { coins: 1500 },
-    { gems: 5 }, { gems: 8 }, { gems: 12 }, { gems: 15 },
-    { gems: 20 }, { gems: 30 }, // level 10 (+ Stardust Veilfish via /event/claim)
+    { coins: 500, fragments: 2 }, { coins: 750, fragments: 3 },
+    { coins: 1000, fragments: 4 }, { coins: 1500, fragments: 5 },
+    { gems: 5, fragments: 6 }, { gems: 8, fragments: 7 },
+    { gems: 12, fragments: 8 }, { gems: 15, fragments: 9 },
+    { gems: 20, fragments: 10 }, { gems: 30, fragments: 15 },
   ],
   autumn1: [
     { coins: 500 },   // level 1
@@ -1437,6 +1439,106 @@ module.exports = function gameRoutes(db) {
   const runsClaimed = async (d, uid, event) =>
     (await d.get('SELECT COUNT(*) AS n FROM event_rewards WHERE user_id=? AND event_id=?', uid, event)).n || 0;
 
+  // ---------- Starlight Festival (Phase 1): Star Fragments + farmable Starfall ----------
+  // A new collectible star about every minute while the event runs. The
+  // token bucket (banked up to 10, starting at 5) is the server-side rate
+  // limit, so fragments can be farmed by playing but not scripted instantly.
+  const STARLIGHT_FISH_PRICE = 500;
+  const STARLIGHT_TOKEN_SECONDS = 50;
+  const STARLIGHT_TOKEN_CAP = 10;
+  const starlightRow = async (d, uid, t) => {
+    await d.run('INSERT OR IGNORE INTO starlight_wallet(user_id,last_token_at,updated_at) VALUES(?,?,?)', uid, t, t);
+    const row = await d.get('SELECT * FROM starlight_wallet WHERE user_id=?', uid);
+    const last = row.last_token_at || t;
+    const tokens = Math.min(STARLIGHT_TOKEN_CAP,
+      (row.star_tokens == null ? 5 : row.star_tokens) + Math.max(0, t - last) / STARLIGHT_TOKEN_SECONDS);
+    if (tokens !== row.star_tokens || last !== row.last_token_at) {
+      await d.run('UPDATE starlight_wallet SET star_tokens=?, last_token_at=?, updated_at=? WHERE user_id=?',
+        tokens, t, t, uid);
+      row.star_tokens = tokens; row.last_token_at = t;
+    }
+    return row;
+  };
+  const starlightStatus = async (d, uid, t) => {
+    const row = await starlightRow(d, uid, t);
+    const banked = Math.floor(row.star_tokens || 0);
+    return {
+      fragments: row.fragments || 0,
+      total_earned: row.total_earned || 0,
+      banked_stars: banked,
+      next_star_in: banked >= STARLIGHT_TOKEN_CAP ? 0
+        : Math.max(0, Math.ceil((1 - ((row.star_tokens || 0) - banked)) * STARLIGHT_TOKEN_SECONDS)),
+      spawn_seconds: 60,
+      fish_price: STARLIGHT_FISH_PRICE,
+      fish_owned: ((await d.get(
+        "SELECT COUNT(*) AS n FROM fish WHERE user_id=? AND species_id='stardust_veilfish'", uid)) || {}).n || 0,
+      can_play: !eventEnded('christmas1', t),
+      ends_at: EVENT_META.christmas1.ends_at,
+      ended: eventEnded('christmas1', t),
+    };
+  };
+  const addStarFragments = async (d, uid, n, t) => {
+    if (!n) return;
+    await starlightRow(d, uid, t);
+    await d.run(`UPDATE starlight_wallet
+      SET fragments=fragments+?, total_earned=total_earned+?, updated_at=?
+      WHERE user_id=?`, n, n, t, uid);
+  };
+
+  r.get('/event/starlight/status', ah(async (req, res) => {
+    res.json({ ok: true, ...(await starlightStatus(db, req.user.id, now())) });
+  }));
+
+  r.post('/event/starlight/collect', ah(async (req, res) => {
+    const uid = req.user.id; const t = now();
+    if (eventEnded('christmas1', t)) return res.status(400).json({ ok: false, error: 'event ended' });
+    const wanted = Math.floor(Number((req.body || {}).count));
+    if (!Number.isFinite(wanted) || wanted < 1) return res.status(400).json({ ok: false, error: 'invalid count' });
+    const out = await db.tx(async (txDb) => {
+      const st = await starlightStatus(txDb, uid, t);
+      const got = Math.min(wanted, st.banked_stars);
+      if (got > 0) {
+        await txDb.run(`UPDATE starlight_wallet
+          SET fragments=fragments+?, total_earned=total_earned+?,
+              star_tokens=star_tokens-?, updated_at=?
+          WHERE user_id=?`, got, got, got, t, uid);
+      }
+      return { ok: true, collected: got, ...(await starlightStatus(txDb, uid, t)) };
+    });
+    res.json(out);
+  }));
+
+  // Starlight Festival shop: the Stardust Veilfish costs 500 Star Fragments.
+  // Repeatable (farm another 500 for another fish); sex balances toward the
+  // one the player has fewer of, so two purchases make a breeding pair.
+  r.post('/event/starlight/buy-fish', ah(async (req, res) => {
+    const uid = req.user.id; const t = now();
+    if (eventEnded('christmas1', t)) return res.status(400).json({ ok: false, error: 'event ended' });
+    const out = await db.tx(async (txDb) => {
+      const row = await starlightRow(txDb, uid, t);
+      if ((row.fragments || 0) < STARLIGHT_FISH_PRICE) {
+        return { ok: false, error: 'not enough fragments', fragments: row.fragments || 0, price: STARLIGHT_FISH_PRICE };
+      }
+      await txDb.run('UPDATE starlight_wallet SET fragments=fragments-?, updated_at=? WHERE user_id=?',
+        STARLIGHT_FISH_PRICE, t, uid);
+      const have = await txDb.all(
+        "SELECT gender, COUNT(*) AS n FROM fish WHERE user_id=? AND species_id='stardust_veilfish' GROUP BY gender", uid);
+      const males = (have.find((r) => r.gender === 'male') || {}).n || 0;
+      const females = (have.find((r) => r.gender === 'female') || {}).n || 0;
+      const gender = males < females ? 'male' : females < males ? 'female'
+        : (Math.random() < 0.5 ? 'male' : 'female');
+      const Ht = helpers(txDb);
+      const fish = await Ht.addFish(uid, 'stardust_veilfish', {
+        location: 'inventory', origin: 'event', event_id: 'christmas1',
+        born_at: t - 10 * 86400, gender,
+      }, t);
+      return { ok: true, fish_id: fish.id, species_id: 'stardust_veilfish', gender,
+               price: STARLIGHT_FISH_PRICE, ...(await starlightStatus(txDb, uid, t)) };
+    });
+    if (!out.ok) return res.status(400).json(out);
+    res.json(out);
+  }));
+
   r.get('/event/progress', ah(async (req, res) => {
     const uid = req.user.id;
     const event = String(req.query.event || '');
@@ -1584,6 +1686,7 @@ module.exports = function gameRoutes(db) {
       const rw = rewards[lv];
       if (rw.coins) await txDb.run('UPDATE wallets SET coins=coins+? WHERE user_id=?', rw.coins, uid);
       if (rw.gems) await txDb.run('UPDATE wallets SET gems=gems+? WHERE user_id=?', rw.gems, uid);
+      if (rw.fragments) await addStarFragments(txDb, uid, rw.fragments, t);
       return { ok: true, level: lv, reward: rw };
     });
     if (!out.ok) return res.status(400).json(out);

@@ -76,7 +76,7 @@ const DATA = {
     crystal_tetra:            { group:"tetra", name:"Crystal Tetra", price:1500, size:143 },
     spring_rasbora:           { group:"danio", name:"Spring Rasbora", price:1500, size:143 },
     prism_rainbowfish:        { group:"gourami", name:"Prism Rainbowfish", price:2500, size:224 },
-    stardust_veilfish:        { group:"gourami", name:"Stardust Veilfish", size:250, desc:"Christmas event exclusive — win her in Stardust Christmas!" },
+    stardust_veilfish:        { group:"gourami", name:"Stardust Veilfish", size:250, desc:"Starlight Festival exclusive — 500 ⭐ in the festival shop!" },
     swordtail_blue:           { group:"goldfish", name:"Blue Swordtail", folder:"sword_blue", price:1500, size:260 },
     swordtail_gold:           { group:"goldfish", name:"Gold Swordtail", folder:"sword_gold", price:1500, size:260 },
     swordtail_red:            { group:"goldfish", name:"Red Swordtail",  folder:"sword_red",  price:1500, size:260 },

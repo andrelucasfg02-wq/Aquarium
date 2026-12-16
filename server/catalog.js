@@ -199,7 +199,7 @@ function fishCatalog() {
         unlock_level: fishUnlockLevel(species_id),
         unlock_realm: unlockRealm('fish', species_id),
         desc: species_id === 'stardust_veilfish'
-          ? 'Christmas event exclusive — win her in Stardust Christmas!'
+          ? 'Starlight Festival exclusive — 500 ⭐ in the festival shop!'
           : species_id === 'pleco'
           ? 'Cleans 4 dirt per hour. The tank he\'s in stays clean!'
           : species_id === 'royal_shrimp'

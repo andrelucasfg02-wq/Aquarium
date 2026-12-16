@@ -9,6 +9,10 @@ const App = (() => {
   let currentScreen = "home";
   let tapThrottle = 0;
   let decorCatalogLoaded = false;
+  let starlight = null;
+  let starfallAutoStarted = false;
+  let starPending = 0;
+  let starTimer = null;
 
   /* ---------- boot ---------- */
   function hideLoading() {
@@ -124,6 +128,46 @@ const App = (() => {
     }, 5 * 60 * 1000));
   }
 
+  /* ---------- Starlight Festival ---------- */
+  async function startStarfall() {
+    if (!tank) return false;
+    const s = await Api.starlightStatus();
+    if (!s.ok) return false;
+    starlight = s;
+    if (!s.can_play) {
+      UI.toast(t("xmas.starfall_done"));
+      return false;
+    }
+    goHome();
+    if (tank.startStarfall(s.banked_stars)) {
+      UI.toast(t("xmas.starfall_toast"));
+      return true;
+    }
+    return false;
+  }
+  function queueStarCollect(n) {
+    starPending += n || 1;
+    clearTimeout(starTimer);
+    starTimer = setTimeout(async () => {
+      const count = starPending; starPending = 0;
+      const r = await Api.starlightCollect(count);
+      if (!r.ok) return;
+      starlight = r;
+      if (r.collected > 0) UI.toast(t("xmas.fragment_got", { n: r.collected, total: r.fragments }));
+      updateStarlightBadge();
+    }, 700);
+  }
+  function updateStarlightBadge() {
+    const b = document.getElementById("btn-christmas");
+    if (!b) return;
+    let dot = b.querySelector(".dot");
+    const show = !!(starlight && starlight.can_play
+      && (starlight.banked_stars >= 5 || starlight.fragments >= (starlight.fish_price || 500)));
+    if (show && !dot) { dot = document.createElement("span"); dot.className = "dot"; b.appendChild(dot); }
+    else if (!show && dot) dot.remove();
+  }
+  document.addEventListener("aquanim:start-starfall", () => { startStarfall(); });
+
   /* ---------- state ---------- */
   async function refresh() {
     const r = await Api.state();
@@ -148,14 +192,20 @@ const App = (() => {
         if (!dot) { dot = document.createElement("span"); dot.className = "dot"; b.appendChild(dot); }
       } else if (dot) dot.remove();
     });
-    // weekly event badge on the event button (shows while the prize is unclaimed)
-    Api.eventProgress("christmas1").then((s) => {
-      const b = document.getElementById("btn-christmas");
-      if (!b) return;
-      let dot = b.querySelector(".dot");
-      if (s.ok && !s.claimed && !s.ended) {
-        if (!dot) { dot = document.createElement("span"); dot.className = "dot"; b.appendChild(dot); }
-      } else if (dot) dot.remove();
+    // Starlight Festival badge + daily Starfall auto-start (once per session)
+    Api.starlightStatus().then((st) => {
+      if (st && st.ok) starlight = st;
+      updateStarlightBadge();
+      if (!starfallAutoStarted && starlight && starlight.can_play
+          && tank && !tank.starfall.active && currentScreen === "home") {
+        starfallAutoStarted = true;
+        setTimeout(() => {
+          if (tank && !tank.starfall.active && currentScreen === "home") {
+            tank.startStarfall(starlight.banked_stars);
+            UI.toast(t("xmas.starfall_toast"));
+          }
+        }, 1200);
+      }
     });
     if (!decorCatalogLoaded) {
       // mark loaded only on success so a failed fetch retries on next refresh
@@ -375,6 +425,7 @@ const App = (() => {
       if (r.ok) {
         if ((r.pellets || 0) > 0) {
           tank.feedBurst(r.pellets, r.kind || kind);
+          if (tank.starfall && tank.starfall.active) tank.collectNearestStars(3);
           UI.toast(t("app.yum"));
         } else {
           UI.toast(t("toast.all_full"));
@@ -455,6 +506,8 @@ const App = (() => {
       const f = (state.fish || []).find((x) => x.id === fishId);
       if (f) UI.openFishMenu(f);
     });
+
+    tank.on("starTap", (n) => { queueStarCollect(n); });
 
     tank.on("pelletCatch", (fishId) => {
       // a fish caught its pellet: tell the server so it actually gets full.
@@ -592,7 +645,7 @@ const App = (() => {
 
   document.addEventListener("DOMContentLoaded", boot);
   return {
-    refresh, applySettings, beginPlace, setDecoCatalog, onScreenClosed, petFish,
+    refresh, applySettings, beginPlace, setDecoCatalog, onScreenClosed, petFish, startStarfall,
     switchTankFast,
     get state() { return state; },
   };

@@ -71,6 +71,8 @@ class TankView {
     this.fxT = 0;
     this.fxBubbles = [];
     this.fxMotes = [];
+    // Starlight Festival daily Starfall: tappable falling stars in the tank
+    this.starfall = { active: false, target: 0, collected: 0, stars: [], spawnT: 0 };
 
     this.resize();
     this.bindPointer();
@@ -435,6 +437,7 @@ class TankView {
       pt.vy -= pt.buoy * dt;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+    this.updateStarfall(dt);
     // animated background FX
     this.updateFx(dt);
     // ambient bubbles
@@ -679,6 +682,62 @@ class TankView {
     for (let i = 0; i < 8; i++) AudioFX.bubble();
   }
 
+  startStarfall(initial) {
+    // Farmable: banked stars appear right away, then a new star falls at a
+    // random moment roughly every minute (45-75s) for as long as the
+    // festival runs. No daily cap — keep tapping to farm fragments.
+    const n = Math.max(0, Math.floor(initial || 0));
+    this.starfall = { active: true, collected: 0, stars: [], spawnT: 45 + Math.random() * 30 };
+    for (let i = 0; i < Math.min(6, n); i++) this.spawnStar(true);
+    return true;
+  }
+  spawnStar(anywhere) {
+    const g = this.fxSwim();
+    this.starfall.stars.push({
+      x: g.left + Math.random() * (g.right - g.left),
+      y: anywhere ? g.top + Math.random() * (g.bottom - g.top) * .75 : g.top,
+      vy: .018 + Math.random() * .02,
+      ph: Math.random() * 6.28,
+      r: .026 + Math.random() * .012,
+    });
+  }
+  updateStarfall(dt) {
+    const sf = this.starfall;
+    if (!sf || !sf.active) return;
+    const g = this.fxSwim();
+    sf.spawnT -= dt;
+    if (sf.spawnT <= 0) {
+      if (sf.stars.length < 6) this.spawnStar(false);
+      sf.spawnT = 45 + Math.random() * 30; // next star in about a minute
+    }
+    for (const s of sf.stars) {
+      s.ph += dt * 2.4;
+      s.y += s.vy * dt;
+      s.x += Math.sin(s.ph) * .012 * dt;
+      if (s.y > g.bottom - .02) { s.y = g.top; s.x = g.left + Math.random() * (g.right - g.left); }
+    }
+  }
+  collectStar(star) {
+    const sf = this.starfall;
+    const i = sf.stars.indexOf(star);
+    if (i < 0) return false;
+    sf.stars.splice(i, 1);
+    sf.collected++;
+    this.popAt(star.x, star.y);
+    this.addEmote(star.x, star.y - .035, "+1 ⭐", 1.3);
+    this.emit("starTap", 1);
+    return true;
+  }
+  collectNearestStars(n) {
+    let got = 0;
+    while (got < n && this.starfall.stars.length) {
+      const star = this.starfall.stars[0];
+      if (!this.collectStar(star)) break;
+      got++;
+    }
+    return got;
+  }
+
   feedBurst(n, kind) {
     const g = this.glass();
     for (let i = 0; i < n; i++) {
@@ -901,6 +960,28 @@ Object.assign(TankView.prototype, {
         ctx.fillStyle = "#fff";
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
         ctx.globalAlpha = 1;
+      }
+    }
+
+    // Starlight Festival falling stars (above fish, below UI cursors)
+    if (this.starfall && this.starfall.active) {
+      const starIm = loadImg("assets/event/christmas_star.png");
+      const nowS = performance.now() / 1000;
+      for (const s of this.starfall.stars) {
+        const [x, y] = fracToPx(s.x, s.y, v, T.w, T.h);
+        const pulse = 1 + Math.sin(nowS * 4 + s.ph) * .12;
+        const size = Math.max(34, s.r * T.w * v.s * 2) * pulse;
+        ctx.save();
+        ctx.globalAlpha = .5;
+        const glow = ctx.createRadialGradient(x, y, 2, x, y, size * .95);
+        glow.addColorStop(0, "rgba(255,220,120,.95)");
+        glow.addColorStop(1, "rgba(255,190,60,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, size * .95, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (imgReady(starIm)) ctx.drawImage(starIm, x - size / 2, y - size / 2, size, size);
+        else { ctx.font = `${size}px serif`; ctx.textAlign = "center"; ctx.fillText("⭐", x, y + size * .35); }
+        ctx.restore();
       }
     }
 
@@ -1143,6 +1224,16 @@ Object.assign(TankView.prototype, {
       this.placeDecoId = null;
       this.emit("placeTap", { deco_id: decoId, x: fx, y: fy });
       return;
+    }
+
+    // Starlight Festival: tapping a falling star collects a Star Fragment
+    if (this.starfall && this.starfall.active && this.starfall.stars.length) {
+      let star = null, sd = .075;
+      for (const s of this.starfall.stars) {
+        const d = Math.hypot(s.x - fx, s.y - fy);
+        if (d < sd) { sd = d; star = s; }
+      }
+      if (star) { this.collectStar(star); return; }
     }
 
     // fish tap: nearest within threshold (generous: finger taps are imprecise,

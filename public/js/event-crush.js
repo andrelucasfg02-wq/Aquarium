@@ -16,7 +16,7 @@ const CONFIGS = {
     swim: ["assets/event/fish1.png", "assets/event/fish2.png", "assets/event/fish3.png"],
   },
   christmas: {
-    key: "christmas", id: "christmas1", i18n: "xmas", title: "Stardust Christmas",
+    key: "christmas", id: "christmas1", i18n: "xmas", title: "Starlight Festival",
     types: ["ornament","candy","snowflake","star","bell","gift"],
     boom: "star", swarm: "gift", rock: "ice",
     titleIcon: "assets/event/christmas_tree.png", scoreIcon: "assets/event/christmas_star.png",
@@ -512,7 +512,7 @@ async function showRewards() {
   list.innerHTML = rewards.map((rw, i) => {
     const isClaimed = claimed.has(i);
     const isReached = reached >= i;
-    const label = rw.coins ? `🪙 ${rw.coins}` : `💎 ${rw.gems}`;
+    const label = (rw.coins ? `🪙 ${rw.coins}` : `💎 ${rw.gems}`) + (rw.fragments ? ` · ⭐ ${rw.fragments}` : "");
     const btn = isClaimed
       ? `<span style="color:#4caf50;font-size:13px">✓ ${tk("claimed")}</span>`
       : isReached
@@ -531,7 +531,7 @@ async function showRewards() {
         const r = await Api.eventLevelClaim(EVENT_ID(), lv);
         if (r && r.ok) {
           const rw = r.reward;
-          const got = rw.coins ? `🪙 ${rw.coins}` : `💎 ${rw.gems}`;
+          const got = (rw.coins ? `🪙 ${rw.coins}` : `💎 ${rw.gems}`) + (rw.fragments ? ` + ⭐ ${rw.fragments}` : "");
           msg.textContent = tk("reward_claimed", { reward: got });
           if (window.AudioFX) AudioFX.coin();
           if (window.App && App.refresh) await App.refresh();
@@ -585,6 +585,10 @@ async function mount(root, eventKey) {
   document.addEventListener("visibilitychange", onHideSave);
   window.addEventListener("pagehide", onHideSave);
   const _save = await loadProgress();
+  let _star = null;
+  if (cfg.key === "christmas" && typeof Api !== "undefined" && Api.starlightStatus) {
+    try { const r = await Api.starlightStatus(); if (r && r.ok) _star = r; } catch (e) {}
+  }
   const _has = !!(_save && _save.score > 0);
   const _runs = (_save && _save.runs_claimed) || 0;
   const _max = (_save && _save.max_runs) || 1;
@@ -600,11 +604,13 @@ async function mount(root, eventKey) {
   <span class="ico spr spr-${cfg.rock}" style="display:inline-block"></span> ${tk("intro_rocks")}</p>
   <p>${tk("levels")}<br>
   ${tk("unlock_line")}</p>
+  ${_star ? `<p style="font-size:14px"><b>${tk("fragments", { n: _star.fragments })}</b><br>${_star.can_play ? tk("starfall_left", { n: _star.banked_stars }) : tk("starfall_done")}<br>${tk("intro_starfall")}</p>` : ``}
   ${_ended ? `<p style="font-size:13px">${tk("ended_card")}</p>`
     : _done ? `<p style="font-size:13px">${tk("done_card")}</p>`
     : _second && !_has ? `<p style="font-size:13px">${tk("second_chance")}</p>`
     : _second ? `<p style="font-size:13px">${tk("last_chance_card")}</p>` : ``}
   ${_ended || _done ? `` : _has ? `<button class="btn" id="ev-continue-btn">${tk("continue")}</button>` : `<button class="btn" id="ev-start-btn">${_second ? tk("start_over") : tk("start")}</button>`}
+  ${_star && _star.can_play ? `<button class="btn" id="ev-starfall-btn" style="margin-top:8px">${tk("start_starfall")}</button>` : ``}
   <button class="btn" id="ev-rewards-btn" style="margin-top:8px">🎁 ${tk("rewards")}</button>`;
   updateHud();
   if (_has && !_ended && !_done) R.querySelector("#ev-continue-btn").onclick = () => {
@@ -618,6 +624,10 @@ async function mount(root, eventKey) {
   if (_startBtn) _startBtn.onclick = () => { startFreshRun(); };
   const _rewardsBtn = R.querySelector("#ev-rewards-btn");
   if (_rewardsBtn) _rewardsBtn.onclick = () => { showRewards(); };
+  const _starBtn = R.querySelector("#ev-starfall-btn");
+  if (_starBtn) _starBtn.onclick = () => {
+    document.dispatchEvent(new CustomEvent("aquanim:start-starfall"));
+  };
 }
 
 function unmount() {

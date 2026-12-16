@@ -84,6 +84,13 @@ const SCHEMA = `
       user_id INTEGER, event_id TEXT, run INTEGER NOT NULL DEFAULT 1,
       claimed_at INTEGER,
       PRIMARY KEY(user_id,event_id,run));
+    -- Starlight Festival: Star Fragment wallet + farmable Starfall token bucket
+    -- (a new collectible star roughly every minute, banked up to 10)
+    CREATE TABLE IF NOT EXISTS starlight_wallet(
+      user_id INTEGER PRIMARY KEY, fragments INTEGER NOT NULL DEFAULT 0,
+      total_earned INTEGER NOT NULL DEFAULT 0,
+      star_tokens REAL NOT NULL DEFAULT 5, last_token_at INTEGER,
+      updated_at INTEGER);
     CREATE TABLE IF NOT EXISTS event_level_rewards(
       user_id INTEGER, event_id TEXT, run INTEGER NOT NULL DEFAULT 1,
       level INTEGER, claimed_at INTEGER,

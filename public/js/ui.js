@@ -1877,6 +1877,57 @@ const UI = (() => {
     else body.innerHTML = `<div class="empty">${t("event.couldnt_load")}</div>`;
   }
 
+  /* ================= STARLIGHT FESTIVAL SHOP ================= */
+  async function renderStarlightShop() {
+    const body = $("screen-body");
+    body.innerHTML = `<div class="empty">${t("common.loading")}</div>`;
+    const s = await Api.starlightStatus();
+    if (!s.ok) { body.innerHTML = `<div class="empty">${esc(s.error || "")}</div>`; return; }
+    const price = s.fish_price || 500;
+    const pct = Math.min(100, Math.round((s.fragments / price) * 100));
+    const canBuy = s.can_play && s.fragments >= price;
+    body.innerHTML = `
+    <div style="border-radius:22px;overflow:hidden;background:linear-gradient(rgba(3,32,52,.72),rgba(3,32,52,.88)),url('assets/event/christmas_bg.jpg') center/cover;padding:18px 16px 20px;color:#fff;text-align:center;box-shadow:0 10px 30px rgba(0,40,70,.35)">
+      <div style="font-size:26px;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.6)">${t("xmas.shop_title")}</div>
+      <div style="font-size:14px;opacity:.92;margin-top:4px">${t("xmas.shop_sub")}</div>
+      <div style="display:inline-block;margin-top:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,220,130,.65);border-radius:999px;padding:7px 16px;font-weight:900;font-size:18px">${t("xmas.fragments", { n: s.fragments })}</div>
+      <div style="background:rgba(255,255,255,.94);color:#34234d;border-radius:20px;padding:16px;margin-top:16px;box-shadow:0 8px 24px rgba(0,0,0,.28)">
+        <img src="assets/new_critters/stardust_veilfish_02.png" alt="" style="width:min(72vw,300px);max-height:190px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(120,80,220,.35))">
+        <div style="font-size:24px;font-weight:900;margin-top:4px">Stardust Veilfish</div>
+        <div class="sub">gourami · legendary · ${t("shop.grows_at", { lvl: 8 })}</div>
+        <div style="font-size:20px;font-weight:900;color:#8a5a00;margin-top:8px">${t("xmas.fish_price")}</div>
+        <div style="height:14px;background:#e8e2f5;border-radius:999px;overflow:hidden;margin:12px 4px 6px">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#ffb62e,#ffe27a);border-radius:999px"></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#6a5a8a">⭐ ${s.fragments} / ${price}${canBuy ? "" : ` · ${t("xmas.need_more", { n: price - s.fragments })}`}</div>
+        ${s.fish_owned ? `<div style="font-size:13px;margin-top:6px">🐠 ${t("xmas.owned", { n: s.fish_owned })}</div>` : ``}
+        <button class="pill-btn pink" id="starlight-buy" ${canBuy ? "" : "disabled"} style="margin-top:14px;padding:13px 28px;font-size:17px;${canBuy ? "" : "opacity:.45"}">${t("xmas.buy_fish")}</button>
+        <div id="starlight-msg" style="font-size:14px;font-weight:800;min-height:20px;margin-top:10px"></div>
+      </div>
+      <p style="font-size:14px;line-height:1.45;margin:16px 6px 0">${t("xmas.farm_hint")}</p>
+      <p style="font-size:13px;opacity:.9;margin:8px 6px 0">${s.can_play ? t("xmas.starfall_left", { n: s.banked_stars }) : t("xmas.starfall_done")}</p>
+      ${s.can_play ? `<button class="pill-btn gold" id="starlight-start" style="margin-top:14px;padding:12px 24px;font-size:16px">${t("xmas.start_starfall")}</button>` : ``}
+    </div>`;
+    const startBtn = body.querySelector("#starlight-start");
+    if (startBtn) startBtn.onclick = () => document.dispatchEvent(new CustomEvent("aquanim:start-starfall"));
+    const buyBtn = body.querySelector("#starlight-buy");
+    if (buyBtn) buyBtn.onclick = async () => {
+      buyBtn.disabled = true;
+      const r = await Api.starlightBuyFish();
+      const msg = body.querySelector("#starlight-msg");
+      if (r.ok) {
+        AudioFX.coin();
+        toast(t("xmas.bought"));
+        if (window.App && App.refresh) await App.refresh();
+        renderStarlightShop();
+      } else {
+        AudioFX.error();
+        if (msg) msg.textContent = t("xmas.buy_fail", { err: r.error || "" });
+        buyBtn.disabled = false;
+      }
+    };
+  }
+
   /* ================= MAZE EVENT: HELP THE BABY DARKLEAF SCAPE ================= */
   function renderMaze() {
     const body = $("screen-body");
@@ -2523,7 +2574,7 @@ const UI = (() => {
     aquariums: renderAquariums, shop: renderShopScreen, lab: renderLab,
     collection: renderCollection, inventory: renderInventory, quests: renderQuestsScreen,
     settings: renderSettings, minigame: renderMinigame, event: () => renderEvent("autumn"),
-    christmas: () => renderEvent("christmas"),
+    christmas: renderStarlightShop,
     maze: renderMaze,
     market: renderMarket, chat: renderChat, community: renderCommunity,
     gemshop: renderGemShop,

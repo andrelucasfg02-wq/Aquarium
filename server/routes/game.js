@@ -13,11 +13,18 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 // ends_at: null = end date not announced yet (fish stay locked).
 const EVENT_META = {
   autumn1: { goal: 300000, fish: 'autumn_fish', ends_at: null },
+  // Stardust Christmas: Dec 15, 2026 – Jan 6, 2027 (ends Jan 7 00:00 UTC).
+  christmas1: { goal: 300000, fish: 'stardust_veilfish', ends_at: 1799280000 },
 };
 // Per-level rewards (level = 0-based index, displayed as level+1).
 // Levels 1-4: coins (escalating from 500). Levels 5-10: diamonds (from 5).
 // Level 10 (index 9) also grants the event fish via /event/claim.
 const EVENT_LEVEL_REWARDS = {
+  christmas1: [
+    { coins: 500 }, { coins: 750 }, { coins: 1000 }, { coins: 1500 },
+    { gems: 5 }, { gems: 8 }, { gems: 12 }, { gems: 15 },
+    { gems: 20 }, { gems: 30 }, // level 10 (+ Stardust Veilfish via /event/claim)
+  ],
   autumn1: [
     { coins: 500 },   // level 1
     { coins: 750 },   // level 2
@@ -31,8 +38,8 @@ const EVENT_LEVEL_REWARDS = {
     { gems: 30 },     // level 10 (+ event fish via /event/claim)
   ],
 };
-const EVENT_GOALS = { autumn1: EVENT_META.autumn1.goal };
-const EVENT_FISH = { autumn1: EVENT_META.autumn1.fish };
+const EVENT_GOALS = Object.fromEntries(Object.entries(EVENT_META).map(([id, m]) => [id, m.goal]));
+const EVENT_FISH = Object.fromEntries(Object.entries(EVENT_META).map(([id, m]) => [id, m.fish]));
 const eventEnded = (eventId, nowT) => {
   const m = EVENT_META[eventId];
   return !!(m && m.ends_at != null && nowT >= m.ends_at);
@@ -486,7 +493,7 @@ module.exports = function gameRoutes(db) {
         `INSERT INTO eggs (user_id,grp,variant_a,variant_b,hybrid,generation,hatch_at,created_at,event_id,species)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
         uid, male.grp, male.species_id, female.species_id, hybrid ? 1 : 0,
-        generation, t + hatchHours * 3600, t, null, species);
+        generation, t + hatchHours * 3600, t, male.event_id || female.event_id || null, species);
       await Ht.questProgressAdd(uid, 'breed_1', 1, t);
       await Ht.addXp(uid, 25);
       return info.lastInsertRowid;
@@ -1424,7 +1431,7 @@ module.exports = function gameRoutes(db) {
   // event_rewards PK (user_id,event_id,run) makes double-claims impossible.
   // Each player gets up to EVENT_MAX_RUNS full playthroughs (score resets to
   // zero each run), i.e. up to 2 Maple Bettas from this event.
-  const EVENT_MAX_RUNS = { autumn1: 2 };
+  const EVENT_MAX_RUNS = { autumn1: 2, christmas1: 2 };
   const validEvent = (e) => typeof e === 'string' && EVENT_GOALS[e] != null;
   const maxRuns = (event) => EVENT_MAX_RUNS[event] || 1;
   const runsClaimed = async (d, uid, event) =>
@@ -1444,6 +1451,7 @@ module.exports = function gameRoutes(db) {
     res.json({ ok: true, score: p ? p.score : 0, level: p ? p.level : 0, moves: p ? p.moves : 0,
                claimed: !!rw, goal: EVENT_GOALS[event],
                runs_claimed: claimed, max_runs: mr, current_run: run,
+               ends_at: EVENT_META[event].ends_at, ended: eventEnded(event, now()),
                rewards: EVENT_LEVEL_REWARDS[event] || [], claimed_levels: claimedLevels });
   }));
 
@@ -1451,6 +1459,7 @@ module.exports = function gameRoutes(db) {
     const uid = req.user.id; const t = now();
     const { event, score, level, moves } = req.body || {};
     if (!validEvent(event)) return res.status(400).json({ ok: false, error: 'unknown event' });
+    if (eventEnded(event, t)) return res.status(400).json({ ok: false, error: 'event ended' });
     let s = Math.floor(Number(score)); const l = Math.floor(Number(level)), m = Math.floor(Number(moves));
     if (!Number.isFinite(s) || !Number.isFinite(l) || !Number.isFinite(m) || s < 0 || l < 0 || m < 0)
       return res.status(400).json({ ok: false, error: 'invalid progress' });
@@ -1485,6 +1494,7 @@ module.exports = function gameRoutes(db) {
     const uid = req.user.id; const t = now();
     const { event } = req.body || {};
     if (!validEvent(event)) return res.status(400).json({ ok: false, error: 'unknown event' });
+    if (eventEnded(event, t)) return res.status(400).json({ ok: false, error: 'event ended' });
     const out = await db.tx(async (txDb) => {
       const Ht = helpers(txDb);
       const claimed = await runsClaimed(txDb, uid, event);
@@ -1499,17 +1509,17 @@ module.exports = function gameRoutes(db) {
       // Maple gender: first claim is 50/50; later claims are forced to the
       // opposite of what the player already has, so finishing the event
       // twice always yields one male and one female.
-      let mapleGender = null;
-      if (EVENT_FISH[event] === 'autumn_fish') {
-        const have = await txDb.all("SELECT gender FROM fish WHERE user_id=? AND species_id='autumn_fish'", uid);
+      let prizeGender = null;
+      {
+        const have = await txDb.all('SELECT gender FROM fish WHERE user_id=? AND species_id=?', uid, EVENT_FISH[event]);
         const g = new Set(have.map((r) => r.gender));
-        if (g.has('male') && !g.has('female')) mapleGender = 'female';
-        else if (g.has('female') && !g.has('male')) mapleGender = 'male';
+        if (g.has('male') && !g.has('female')) prizeGender = 'female';
+        else if (g.has('female') && !g.has('male')) prizeGender = 'male';
       }
       const fish = await Ht.addFish(uid, EVENT_FISH[event], {
         location: 'inventory', origin: 'event', event_id: event,
         born_at: t - 10 * 86400, // event prize arrives as an adult
-        ...(mapleGender ? { gender: mapleGender } : {}),
+        ...(prizeGender ? { gender: prizeGender } : {}),
       }, t);
       return { ok: true, fish_id: fish.id, species_id: EVENT_FISH[event], run, runs_claimed: run, max_runs: mr };
     });
@@ -1555,6 +1565,7 @@ module.exports = function gameRoutes(db) {
     const uid = req.user.id; const t = now();
     const { event, level } = req.body || {};
     if (!validEvent(event)) return res.status(400).json({ ok: false, error: 'unknown event' });
+    if (eventEnded(event, t)) return res.status(400).json({ ok: false, error: 'event ended' });
     const lv = Math.floor(Number(level));
     const rewards = EVENT_LEVEL_REWARDS[event] || [];
     if (!Number.isFinite(lv) || lv < 0 || lv >= rewards.length)

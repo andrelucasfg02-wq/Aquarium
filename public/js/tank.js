@@ -19,7 +19,7 @@ const SWIM8_IDS = new Set(["ember_clownfish", "lemon_drop_goldfish", "sakura_gol
 /* Danio, Tetra & Gourami: swim with 2 side frames (1-2) alternating.
    (Frames 3-4 are mirrors — the game already flips via e.dir, so using
    them in the cycle causes constant flip-flopping.) */
-const TAILBEAT_IDS = new Set(["danio_zebra", "tetra_neon", "gourami_pearl", "danio_tetra", "opal_guppy", "crystal_tetra", "spring_rasbora", "prism_rainbowfish"]);
+const TAILBEAT_IDS = new Set(["danio_zebra", "tetra_neon", "gourami_pearl", "danio_tetra", "opal_guppy", "crystal_tetra", "spring_rasbora", "prism_rainbowfish", "stardust_veilfish"]);
 const TAILBEAT_SEQ = [1, 2];
 /* Crystal Springs fish: 4-frame tail-bend swim cycle (frames 1-4). */
 const CRYSTAL_IDS = new Set(["opal_guppy", "crystal_tetra", "spring_rasbora", "prism_rainbowfish"]);
@@ -967,7 +967,7 @@ Object.assign(TankView.prototype, {
     this.ctx.save();
     this.ctx.translate(x, y);
     this.ctx.scale(e.dir, 1);
-    if (e.state === "swim" && (f.species_id === "veiltail_betta" || f.species_id === "fullmoon_betta" || f.species_id === "plakat_betta" || f.species_id === "azure_plakat_betta" || f.species_id === "maple_rose_betta" || f.species_id === "maple_coral_betta" || f.species_id === "maple_ember_betta" || f.species_id === "maple_storm_betta" || f.species_id === "autumn_fish" || f.species_id === "rose_halfmoon_betta" || f.species_id === "maple_veil_betta" || f.species_id === "golden_veil_betta" || f.species_id === "danio_zebra" || f.species_id === "tetra_neon" || f.species_id === "gourami_pearl" || f.species_id === "danio_tetra" || CRYSTAL_IDS.has(f.species_id))) {
+    if (e.state === "swim" && (f.species_id === "veiltail_betta" || f.species_id === "fullmoon_betta" || f.species_id === "plakat_betta" || f.species_id === "azure_plakat_betta" || f.species_id === "maple_rose_betta" || f.species_id === "maple_coral_betta" || f.species_id === "maple_ember_betta" || f.species_id === "maple_storm_betta" || f.species_id === "autumn_fish" || f.species_id === "rose_halfmoon_betta" || f.species_id === "maple_veil_betta" || f.species_id === "golden_veil_betta" || f.species_id === "danio_zebra" || f.species_id === "tetra_neon" || f.species_id === "gourami_pearl" || f.species_id === "danio_tetra" || f.species_id === "stardust_veilfish" || CRYSTAL_IDS.has(f.species_id))) {
       // tail-beat: a shear anchored at the head, so the tail and fins flex
       // side to side while the head stays steady — reads as natural swimming
       // instead of a rigid sprite sliding around.

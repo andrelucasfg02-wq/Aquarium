@@ -447,7 +447,7 @@ const UI = (() => {
   const TITLES = {
     aquariums: ICON("aquariums") + t("nav.aquariums"), shop: ICON("nav_shop") + t("nav.shop"), lab: ICON("lab") + t("nav.lab"),
     collection: ICON("nav_collection") + t("nav.collection"), inventory: ICON("nav_inventory") + t("nav.inventory"), quests: ICON("quests") + t("nav.quests"),
-    settings: `<img class="title-ic" src="assets/icons/icon_settings.png" alt=""> ` + t("settings.title"), minigame: "🎮 " + t("mg.title"), event: "🍂 " + t("event.title"),
+    settings: `<img class="title-ic" src="assets/icons/icon_settings.png" alt=""> ` + t("settings.title"), minigame: "🎮 " + t("mg.title"), event: "🍂 " + t("event.title"), christmas: "🎄 " + t("xmas.title"),
     maze: `<img class="title-ic" src="assets/event/event_maze_icon.png" alt=""> ` + t("maze.title"),
     market: `<img class="title-ic" src="assets/icons/icon_diamond.png" alt="">` + t("market.title"), chat: ICON("chat") + t("chat.title"),
     community: ICON("community") + t("nav.community"),
@@ -618,13 +618,15 @@ const UI = (() => {
       <div class="grid2">`;
     for (const it of items) {
       const locked = journeyLocked(it.unlock_level, ownedSpecies.has(it.species_id));
+      const eventOnly = it.price_coins == null && it.price_gems == null;
       html += `<div class="card${locked ? " locked-card" : ""}">${fishImg(it.species_id)}
         <div class="nm">${esc(it.name)}</div>
         <div class="sub">${esc(it.group)}${it.species_id === "female_betta" ? " · " + t("shop.always_female") : ""} · ${t("shop.grows_at", { lvl: it.grow_level || 10 })}</div>
         ${locked ? `<div class="sub journey-lock">${t("journey.unlocks_at", { lvl: it.unlock_level, realm: esc(it.unlock_realm || "") })}</div>`
           : (it.desc ? `<div class="sub" style="color:#2a7a3a;font-weight:600">${esc(it.desc)}</div>` : "")}
-        <div class="price">${priceLabel(it)}</div>
+        <div class="price">${eventOnly ? t("shop.event_only") : priceLabel(it)}</div>
         ${locked ? `<button class="pill-btn" disabled>${t("journey.locked_btn", { lvl: it.unlock_level })}</button>`
+          : eventOnly ? `<button class="pill-btn" disabled>${t("shop.event_only")}</button>`
           : `<button class="pill-btn pink" data-buyfish="${esc(it.species_id)}">${t("shop.buy")}</button>`}
       </div>`;
     }
@@ -1864,14 +1866,14 @@ const UI = (() => {
   }
 
   /* ================= WEEKLY EVENT: AUTUMN CRUSH ================= */
-  function renderEvent() {
+  function renderEvent(eventKey) {
     // Nao reconstruir no meio da partida: App.refresh() (poll de 30s + volta pra aba)
     // chama refreshCurrent(), que remontaria o jogo e mostraria a tela de
     // "Continuar" do nada. Se o jogo ja esta montado, mantem como esta.
-    if (window.EventCrush && EventCrush.isMounted && EventCrush.isMounted()) return;
+    if (window.EventCrush && EventCrush.isMounted && EventCrush.isMounted(eventKey)) return;
     const body = $("screen-body");
     body.innerHTML = `<div id="ev-root"></div>`;
-    if (window.EventCrush) EventCrush.mount(body.querySelector("#ev-root"));
+    if (window.EventCrush) EventCrush.mount(body.querySelector("#ev-root"), eventKey);
     else body.innerHTML = `<div class="empty">${t("event.couldnt_load")}</div>`;
   }
 
@@ -2520,7 +2522,8 @@ const UI = (() => {
   const RENDER = {
     aquariums: renderAquariums, shop: renderShopScreen, lab: renderLab,
     collection: renderCollection, inventory: renderInventory, quests: renderQuestsScreen,
-    settings: renderSettings, minigame: renderMinigame, event: renderEvent,
+    settings: renderSettings, minigame: renderMinigame, event: () => renderEvent("autumn"),
+    christmas: () => renderEvent("christmas"),
     maze: renderMaze,
     market: renderMarket, chat: renderChat, community: renderCommunity,
     gemshop: renderGemShop,

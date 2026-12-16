@@ -76,7 +76,7 @@ const App = (() => {
     ov.hidden = false;
     $("promo-x").onclick = () => { ov.hidden = true; };
     ov.onclick = (e) => { if (e.target === ov) ov.hidden = true; };
-    $("promo-img").onclick = () => { ov.hidden = true; UI.open("event"); };
+    $("promo-img").onclick = () => { ov.hidden = true; UI.open("christmas"); };
   }
 
   async function enterGame() {
@@ -149,11 +149,11 @@ const App = (() => {
       } else if (dot) dot.remove();
     });
     // weekly event badge on the event button (shows while the prize is unclaimed)
-    Api.eventProgress("autumn1").then((s) => {
-      const b = document.getElementById("btn-event");
+    Api.eventProgress("christmas1").then((s) => {
+      const b = document.getElementById("btn-christmas");
       if (!b) return;
       let dot = b.querySelector(".dot");
-      if (s.ok && !s.claimed) {
+      if (s.ok && !s.claimed && !s.ended) {
         if (!dot) { dot = document.createElement("span"); dot.className = "dot"; b.appendChild(dot); }
       } else if (dot) dot.remove();
     });
@@ -307,6 +307,11 @@ const App = (() => {
       cancelPlace();
       document.querySelectorAll(".nav-tab").forEach((x) => x.classList.remove("active"));
       UI.open("event");
+    };
+    $("btn-christmas").onclick = () => {
+      cancelPlace();
+      document.querySelectorAll(".nav-tab").forEach((x) => x.classList.remove("active"));
+      UI.open("christmas");
     };
     $("btn-maze").onclick = () => {
       cancelPlace();

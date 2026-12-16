@@ -19,7 +19,7 @@ const GROUPS = {
   bottom_fish: ['bottom_fish', 'pleco', 'blackleaf', 'pleco_cory'],
   danio: ['danio_zebra', 'danio_tetra', 'opal_guppy', 'spring_rasbora'],
   tetra: ['tetra_neon', 'crystal_tetra'],
-  gourami: ['gourami_pearl', 'prism_rainbowfish'],
+  gourami: ['gourami_pearl', 'prism_rainbowfish', 'stardust_veilfish'],
 };
 
 // Goldfish hybrid mixes: sorted "speciesA+speciesB" -> blended offspring species.
@@ -89,6 +89,7 @@ const SPECIES_NAMES = {
   gourami_pearl: 'Pearl Gourami',
   opal_guppy: 'Opal Guppy', crystal_tetra: 'Crystal Tetra',
   spring_rasbora: 'Spring Rasbora', prism_rainbowfish: 'Prism Rainbowfish',
+  stardust_veilfish: 'Stardust Veilfish',
 };
 
 // price_coins / price_gems(null if not purchasable with gems)
@@ -111,6 +112,7 @@ const SPECIES_PRICES = {
   gourami_pearl: { coins: 2000, gems: null },
   opal_guppy: { coins: 1200, gems: null }, crystal_tetra: { coins: 1500, gems: null },
   spring_rasbora: { coins: 1500, gems: null }, prism_rainbowfish: { coins: 2500, gems: null },
+  stardust_veilfish: { coins: null, gems: null }, // Christmas event exclusive
   fullmoon_betta: { coins: 1000, gems: null }, crowntail_betta: { coins: 1000, gems: null },
   female_betta: { coins: 1000, gems: null },
   veiltail_betta: { coins: 1400, gems: 8 }, plakat_betta: { coins: 1400, gems: 8 },
@@ -162,6 +164,7 @@ const SPECIES_RARITY = {
   tetra_neon: 'epic',
   gourami_pearl: 'epic',
   opal_guppy: 'rare', crystal_tetra: 'epic', spring_rasbora: 'rare', prism_rainbowfish: 'epic',
+  stardust_veilfish: 'legendary',
 };
 
 function speciesGroup(speciesId) {
@@ -195,7 +198,9 @@ function fishCatalog() {
         price_gems: p.gems,
         unlock_level: fishUnlockLevel(species_id),
         unlock_realm: unlockRealm('fish', species_id),
-        desc: species_id === 'pleco'
+        desc: species_id === 'stardust_veilfish'
+          ? 'Christmas event exclusive — win her in Stardust Christmas!'
+          : species_id === 'pleco'
           ? 'Cleans 4 dirt per hour. The tank he\'s in stays clean!'
           : species_id === 'royal_shrimp'
           ? 'Collects banked coins from 1 fish every hour.'
@@ -209,8 +214,8 @@ function fishCatalog() {
 }
 
 // ---- breeding: hatch hours / growth days per stage ----
-const HATCH_HOURS = { goldfish: 1, shrimp: 2, betta: 3, snail: 4, bottom_fish: 5 };
-const GROWTH_DAYS = { goldfish: 1, betta: 2, bottom_fish: 3, shrimp: 1, snail: 1 };
+const HATCH_HOURS = { goldfish: 1, shrimp: 2, betta: 3, snail: 4, bottom_fish: 5, danio: 1, tetra: 1, gourami: 2 };
+const GROWTH_DAYS = { goldfish: 1, betta: 2, bottom_fish: 3, shrimp: 1, snail: 1, danio: 1, tetra: 1, gourami: 1 };
 const HYBRID_HATCH_HOURS = 24;
 const HYBRID_GROWTH_DAYS = 3;
 
@@ -232,6 +237,7 @@ const GROW_LEVEL = {
   golden_veil_betta: 8, rose_halfmoon_betta: 8, ember_crown_betta: 8,
   bloom_maple_betta: 8, azure_plakat_betta: 8,
   opal_guppy: 6, crystal_tetra: 7, spring_rasbora: 6, prism_rainbowfish: 7,
+  stardust_veilfish: 8,
   autumn_fish: 10, // Maple Betta — the rarest takes the full journey
 };
 function growLevel(speciesId) { return GROW_LEVEL[speciesId] || 10; }
